@@ -569,6 +569,7 @@ impl PengyCli {
                     reasoning_content: None,
                     reasoning: None,
                     reasoning_details: None,
+                    ts: None,
                 }],
                 created_at: chrono_now(),
                 model: None,
@@ -589,6 +590,7 @@ impl PengyCli {
                 reasoning_content: None,
                 reasoning: None,
                 reasoning_details: None,
+                ts: None,
             });
             chat_manager::save_chat(&chat).ok();
             self.current_chat = Some(chat);
@@ -607,7 +609,7 @@ impl PengyCli {
 
         if text.is_empty() || self.current_chat.is_none() { return; }
         let chat = self.current_chat.as_mut().unwrap();
-        chat.messages.push(ChatMessage { role: "user".into(), content: Some(serde_json::Value::String(text.to_string())), attachments, tool_calls: vec![], tool_call_id: None, reasoning_content: None, reasoning: None, reasoning_details: None });
+        chat.messages.push(ChatMessage { role: "user".into(), content: Some(serde_json::Value::String(text.to_string())), attachments, tool_calls: vec![], tool_call_id: None, reasoning_content: None, reasoning: None, reasoning_details: None, ts: None });
         if chat.title == "New Chat" { chat.title = truncate(text, 50); }
         self.drive_chat();
     }
@@ -906,6 +908,7 @@ impl PengyCli {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         });
                     self.save_progress();
                 }
@@ -930,6 +933,7 @@ impl PengyCli {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         });
                     self.save_progress();
                     eprint!("{}Thinking...{}", DIM, RESET);
@@ -959,6 +963,7 @@ impl PengyCli {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         }));
                     break;
                 }
@@ -2986,6 +2991,7 @@ fn build_messages(chat: &Chat, config: &Config) -> Vec<ChatMessage> {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         });
     }
     let raw = chat_manager::clean_dangling_tool_calls(&chat.messages);

@@ -39,6 +39,7 @@
 #include <QMimeType>
 #include <QCloseEvent>
 #include <QScreen>
+#include <QDateTime>
 #include <QScrollArea>
 #include <QGroupBox>
 #include <QButtonGroup>
@@ -103,6 +104,15 @@ static QByteArray savedWindowGeometry(const QJsonObject& config) {
     const QJsonValue v = config.value(QLatin1String(kWindowGeometryKey));
     if (!v.isString()) return QByteArray();
     return QByteArray::fromBase64(v.toString().toLatin1());
+}
+
+/// The local wall-clock stamp written onto a message as it is created, in the
+/// same format as the Rust core's `chat_manager::now_ts` and `Chat::created_at`
+/// ("YYYY-MM-DDTHH:MM:SS"). Kept local rather than fetched over FFI because it
+/// is a display string the view parses back, not protocol data -- and because
+/// it must be identical whichever edition wrote the message.
+static QString localTimestamp() {
+    return QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
 }
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
@@ -619,6 +629,9 @@ QJsonObject MainWindow::assistantDisplayMessage(const QJsonObject& msg) {
         display["reasoning_content"] = msg["reasoning_content"];
     else if (msg.contains("reasoning"))
         display["reasoning_content"] = msg["reasoning"];
+    // Carried through so the transcript can draw it; the view never writes it
+    // back, and the core strips it from anything sent to a provider.
+    if (msg.contains("ts")) display["ts"] = msg["ts"];
     return display;
 }
 
@@ -629,6 +642,7 @@ void MainWindow::renderMessage(ChatView* view, const QJsonObject& msg, int index
         QJsonObject display;
         display["content"] = msg["content"];
         display["attachments"] = msg["attachments"];
+        display["ts"] = msg["ts"];
         view->appendMessage("user", display, false, index);
 
     } else if (role == "assistant") {
@@ -903,12 +917,14 @@ void MainWindow::startTurn(TabSession* session, const QString& text, const QStri
     userMsg["role"] = "user";
     userMsg["content"] = text;
     if (!attachmentRefs.isEmpty()) userMsg["attachments"] = attachmentRefs;
+    userMsg["ts"] = localTimestamp();
     QJsonArray messages = session->chat["messages"].toArray();
     messages.append(userMsg);
     session->chat["messages"] = messages;
     QJsonObject display;
     display["content"] = text;
     display["attachments"] = attachmentRefs;
+    display["ts"] = userMsg["ts"];
     session->chatView->appendMessage("user", display, true, messages.size() - 1);
 
     // Update title from first message
@@ -1184,6 +1200,9 @@ void MainWindow::onWorkerEvent(const QString& eventJson) {
 
     } else if (type == "assistant_tool_calls") {
         QJsonObject msg = event["message"].toObject();
+        // A narration message is a real assistant turn, so it carries a time.
+        if (!msg["content"].toString().trimmed().isEmpty() && !msg.contains("ts"))
+            msg["ts"] = localTimestamp();
         // The narration the model wrote alongside its tool calls is persisted
         // and shows on reload, so it has to render live too -- before the tool
         // cards, which is the order it was written in.
@@ -1243,6 +1262,7 @@ void MainWindow::handleFinalResponse(TabSession* session, const QJsonObject& res
             asstMsg["role"] = "assistant";
             asstMsg["content"] = content;
         }
+        if (!asstMsg.contains("ts")) asstMsg["ts"] = localTimestamp();
         QJsonArray messages = session->chat["messages"].toArray();
         messages.append(asstMsg);
         session->chat["messages"] = messages;
@@ -1254,6 +1274,7 @@ void MainWindow::handleFinalResponse(TabSession* session, const QJsonObject& res
             display["reasoning_content"] = asstMsg["reasoning_content"];
         else if (asstMsg.contains("reasoning"))
             display["reasoning_content"] = asstMsg["reasoning"];
+        display["ts"] = asstMsg["ts"];
         session->chatView->appendMessage("assistant", display, true, messages.size() - 1);
     }
     // Persist metrics even if the final response has no visible content.
