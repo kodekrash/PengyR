@@ -81,3 +81,15 @@ All three interfaces read from and write to the same file. You can switch betwee
 The GUI sidebar’s **Effort** dropdown overrides `reasoning_effort` for that chat only and applies to the next message. **Global setting** follows the saved default; **Provider default** explicitly sends no reasoning hint. Offered levels are Off / none, Low, Medium, High, Extra high, and Max; support depends on the model/provider. Minimal is no longer offered, though legacy raw configuration remains readable.
 
 **Last: … tok/s** is the final API response’s output tokens divided by its successful request wall time. It includes network latency, prompt processing, and reasoning, but excludes earlier tool calls, tool execution, confirmation waits, and retry backoff. It is not pure decoding speed. Missing usage shows `—`; the last measurement is saved with the chat, separately from cumulative token totals.
+
+### Turn timestamps and turn separation (GUI)
+
+Each user and assistant message carries a `ts` field in the chat file — local wall-clock time, `YYYY-MM-DDTHH:MM:SS`, the same format as the chat's own `created_at`. The desktop transcript draws it at the right end of the role label's line, and draws a rule between one exchange and the next so a long conversation reads as a series of turns rather than one wall of text.
+
+Three properties are worth knowing:
+
+- **It is never sent to a provider.** `ts` is display metadata, and the Rust core clears it in `provider_messages()` — the single place every request's message list is built, including context-recovery and image-retry rebuilds. No timestamp text and no `ts` key reaches the wire, so it costs no tokens and cannot influence a reply.
+- **Older chats are untouched.** The field is optional; a message without it renders the label alone, with no timestamp element. Nothing is backfilled or migrated, so an existing chat keeps its messages and simply shows no times.
+- **The date appears only when it is not today** — `09:30` within the current day, `Nov 15 14:02` otherwise. Within one sitting the clock time is what matters; a column of repeated dates is noise.
+
+Written by the desktop GUI only. The CLI and web frontends ignore the field, and their messages are saved without it.

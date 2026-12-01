@@ -17,6 +17,7 @@
 #include <QThread>
 #include <QAbstractSlider>
 #include <QWheelEvent>
+#include <QDateTime>
 
 static void requireContains(const QString& haystack, const QString& needle, const char* label) {
     if (!haystack.contains(needle)) {
@@ -65,34 +66,168 @@ int main(int argc, char** argv) {
         ChatView labelled;
         labelled.appendMessageText("user", "hi");
         labelled.appendMessageText("assistant", "hello");
+        // The label lives inside a turn wrapper and a header line, so the markup
+        // between the class and the label text is no longer nothing -- match the
+        // header's role class and the label span, not an adjacency a wrapper or
+        // a timestamp would break.
         requireContains(labelled.testBuildHtml(),
-                        QString("class='role-user'>You %1<").arg(userGlyph),
+                        QString("class='role-label'>You %1</span>").arg(userGlyph),
                         "default human label carries its glyph");
         requireContains(labelled.testBuildHtml(),
-                        QString("class='role-assistant'>Pengy %1<").arg(botGlyph),
+                        QString("class='role-label'>Pengy %1</span>").arg(botGlyph),
                         "default agent label carries its glyph");
+        requireContains(labelled.testBuildHtml(), "role-header role-user",
+                        "the human header carries its role class");
+        requireContains(labelled.testBuildHtml(), "role-header role-assistant",
+                        "the agent header carries its role class");
         labelled.applyIdentity("Pat", "Pengy (behopc)");
         // Exactly the strings handed in: nothing appended, so an emoji-free
         // label is a settings edit, not a code edit.
-        requireContains(labelled.testBuildHtml(), "class='role-user'>Pat<",
+        requireContains(labelled.testBuildHtml(), "class='role-label'>Pat</span>",
                         "human label drawn verbatim");
-        requireContains(labelled.testBuildHtml(), "class='role-assistant'>Pengy (behopc)<",
+        requireContains(labelled.testBuildHtml(), "class='role-label'>Pengy (behopc)</span>",
                         "agent label drawn verbatim");
         requireNotContains(labelled.testBuildHtml(), userGlyph, "no glyph is appended by the view");
         requireNotContains(labelled.testBuildHtml(), botGlyph, "no glyph is appended by the view");
         // Glyph-first and glyph-free are both expressible in the string.
         labelled.applyIdentity(QString("%1 Pat").arg(userGlyph), "Pengy");
         requireContains(labelled.testBuildHtml(),
-                        QString("class='role-user'>%1 Pat<").arg(userGlyph),
+                        QString("class='role-label'>%1 Pat</span>").arg(userGlyph),
                         "glyph-first label works");
         labelled.applyIdentity("<b>Pat</b>", "Assistant");
-        requireNotContains(labelled.testBuildHtml(), "class='role-user'><b>Pat",
+        requireNotContains(labelled.testBuildHtml(), "class='role-label'><b>Pat",
                            "label is HTML-escaped, not injected");
         requireContains(labelled.testBuildHtml(), "&lt;b&gt;Pat",
                         "escaped label still renders");
     }
 
-    // Inline images and attachment thumbnails open a larger, dismissible Qt preview.
+    // Timestamps: drawn on the role header line when the message carries one,
+    // absent entirely when it does not (every message written before the field
+    // existed). A timestamp is a display string, never a link or markup.
+    {
+        const QString today = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd"));
+        ChatView v;
+        QJsonObject user;
+        user["content"] = "hi";
+        user["ts"] = today + "T09:30:00";
+        v.appendMessage("user", user);
+        QJsonObject assistant;
+        assistant["content"] = "hello";
+        assistant["ts"] = today + "T09:31:05";
+        v.appendMessage("assistant", assistant);
+        const QString html = v.testBuildHtml();
+        // Today's messages show the clock time, not the date: a column of
+        // repeated dates is noise within one sitting.
+        requireContains(html, ">09:30<", "today's user turn shows HH:mm");
+        requireContains(html, ">09:31<", "today's assistant turn shows HH:mm");
+        requireNotContains(html, today, "today's date is not repeated");
+        requireContains(html, "class='role-time'", "timestamp has its own class");
+        // A timestamp is not a turn of its own: it does not open a wrapper.
+        requireContains(html, "class='role-header'", "header line carries the timestamp");
+
+        // An older message carries its date, because "09:30" alone would lie.
+        ChatView old;
+        QJsonObject yesterday;
+        yesterday["content"] = "hi";
+        yesterday["ts"] = "2026-11-15T14:02:00";
+        old.appendMessage("user", yesterday);
+        requireContains(old.testBuildHtml(), "Nov 15 14:02", "an older turn carries its date");
+
+        // No ts (pre-existing chats) renders exactly the old label-only header.
+        ChatView bare;
+        bare.appendMessageText("user", "hi");
+        const QString bareHtml = bare.testBuildHtml();
+        requireContains(bareHtml, "class='role-label'>", "label still drawn without a ts");
+        // `class='role-time'` (the rendered element), not the bare `role-time`,
+        // which the stylesheet always mentions.
+        requireNotContains(bareHtml, "class='role-time'", "no timestamp element when there is no ts");
+
+        // Junk must not be trusted into the document.
+        ChatView junk;
+        QJsonObject odd;
+        odd["content"] = "hi";
+        odd["ts"] = "<script>alert(1)</script>";
+        junk.appendMessage("user", odd);
+        requireNotContains(junk.testBuildHtml(), "<script>", "a malformed ts is escaped, not injected");
+
+        // The cache must agree with a cold render, timestamps included.
+        requireEqual(v.testBuildHtml(), v.testBuildHtmlCold(), "cached == cold (timestamps)");
+    }
+
+    // Turn separation: each user message opens a wrapper, and everything the
+    // reply consists of stays inside it, so an exchange reads as one unit.
+    {
+        ChatView v;
+        QJsonObject user;
+        user["content"] = "first";
+        user["ts"] = "2026-12-01T09:00:00";
+        v.appendMessage("user", user);
+        QJsonObject assistant;
+        assistant["content"] = "reply one";
+        assistant["ts"] = "2026-12-01T09:00:02";
+        v.appendMessage("assistant", assistant);
+        QJsonObject second;
+        second["content"] = "second";
+        second["ts"] = "2026-12-01T09:05:00";
+        v.appendMessage("user", second);
+        const QString html = v.testBuildHtml();
+
+        // Two turns for two user messages -- not one per message.
+        requireEqual(QString::number(html.count("<div class='turn turn-first'>")), "1",
+                     "exactly one first-turn wrapper");
+        requireEqual(QString::number(html.count("<div class='turn'>")), "1",
+                     "the second turn opens a plain wrapper");
+        // The assistant reply did NOT open its own turn. Matched on the opening
+        // tags, not on `class='turn`, which would also count the `turn-rule` hr.
+        requireEqual(QString::number(html.count("<div class='turn turn-first'>")
+                                    + html.count("<div class='turn'>")), "2",
+                     "one wrapper per exchange");
+
+        // The nesting, which is the whole point: the assistant reply must fall
+        // between the two wrappers, not after both. A per-message wrapper would
+        // put the reply outside the turn and pass a bare count check.
+        const int firstTurn = html.indexOf("<div class='turn turn-first'>");
+        const int reply = html.indexOf("reply one");
+        const int secondTurn = html.indexOf("<div class='turn'>");
+        const int secondMsg = html.indexOf("second");
+        requireContains(html, "reply one", "the reply is rendered");
+        if (!(firstTurn >= 0 && firstTurn < reply && reply < secondTurn && secondTurn < secondMsg))
+            std::cerr << "FAIL: turn nesting\nfirst=" << firstTurn << " reply=" << reply
+                      << " secondTurn=" << secondTurn << " secondMsg=" << secondMsg << std::endl,
+            std::exit(1);
+        // The turn wrapper is closed before the next one opens, and the rule
+        // between them is what makes the boundary visible. Checked as a
+        // sequence, not by counting closers: the assistant's own content div
+        // also closes there, so a count would be 2, not 1.
+        requireContains(html.mid(secondTurn - 28, 28), "</div><hr class='turn-rule'>",
+                        "the previous turn closes into a separator rule");
+        // Exactly one wrapper is open at a time, so the assistant reply is
+        // inside a turn rather than between two of them.
+        requireEqual(QString::number(html.left(reply).count("<div class='turn")), "1",
+                     "only the first turn is open when the reply renders");
+        requireEqual(QString::number(html.left(reply).count("<div class='turn turn-first'>")), "1",
+                     "and it is the first turn");
+
+        // The first turn drops its top rule; the second is preceded by one, which
+        // is the visible boundary between exchanges.
+        requireContains(html, ".turn-rule { margin", "a separator rule class exists");
+        requireEqual(QString::number(html.count("<hr class='turn-rule'>")), "1",
+                     "exactly one rule for two turns");
+        // Nothing before the first turn: the rule count equals the turn count
+        // minus one. (`<hr>` alone is too loose a needle -- the stylesheet
+        // comment and the markdown renderer both mention it.)
+        requireEqual(QString::number(html.count("<div class='turn")), "2",
+                     "two turns");
+        requireEqual(QString::number(html.count("<hr class='turn-rule'>")), "1",
+                     "turns - 1 rules");
+
+        // Div balance: every opened wrapper is closed, so nothing after the
+        // transcript is swallowed by a wrapper left open.
+        const int opens = html.count("<div");
+        const int closes = html.count("</div>");
+        requireEqual(QString::number(opens), QString::number(closes), "div tags balance");
+        requireEqual(v.testBuildHtml(), v.testBuildHtmlCold(), "cached == cold (turns)");
+    }
     {
         QTemporaryDir temp;
         const QString image = temp.filePath("wide.png");

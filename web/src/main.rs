@@ -1052,6 +1052,7 @@ impl WebWorker {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         });
                         save_progress(&mut chat, &save_warned);
                         push_event(SseEvent::ToolResult {
@@ -1112,6 +1113,7 @@ impl WebWorker {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         });
                         save_progress(&mut chat, &save_warned);
                         push_event(SseEvent::QuestionResult {
@@ -1136,6 +1138,7 @@ impl WebWorker {
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         }));
                         let cumulative_usage = chat_manager::add_usage(&mut chat, &usage);
                         push_event(SseEvent::FinalResponse {
@@ -1362,6 +1365,7 @@ async fn chat_send(
         reasoning_content: None,
         reasoning: None,
         reasoning_details: None,
+        ts: None,
     });
 
     if chat.title == "New Chat" {
@@ -2990,6 +2994,7 @@ fn build_messages(chat: &Chat, config: &Config) -> Vec<ChatMessage> {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         });
     }
     let raw = chat_manager::clean_dangling_tool_calls(&chat.messages);
