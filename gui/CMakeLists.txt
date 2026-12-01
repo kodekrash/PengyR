@@ -270,4 +270,50 @@ if(PENGY_BUILD_TESTS)
   endif()
   target_include_directories(pengy_chathistory_test PRIVATE ${CMAKE_SOURCE_DIR})
   add_test(NAME pengy_chathistory_test COMMAND pengy_chathistory_test)
+
+  # The window's saved geometry. Drives the real MainWindow against the real
+  # core in a throw-away PENGY_CONFIG_DIR, so it needs the same platform link
+  # set as the main `pengy` target (the constructor calls the Rust config and
+  # chat APIs). Built here rather than as a separate object because the window
+  # is the unit under test -- the fix is the wiring, not a helper.
+  add_executable(pengy_window_geometry_test
+    tests/test_mainwindow_geometry.cpp
+    mainwindow.cpp toolconfirmdialog.cpp chathistory.cpp chatview.cpp
+    chatinput.cpp chatworker.cpp settingsdialog.cpp tasksdialog.cpp
+    editchatdialog.cpp bulkrename.cpp chattitle_ffi.cpp chatsearch_ffi.cpp
+    resources.qrc
+  )
+  target_compile_definitions(pengy_window_geometry_test PRIVATE PENGY_UNIT_TEST)
+  target_include_directories(pengy_window_geometry_test PRIVATE ${CMAKE_SOURCE_DIR})
+  if(PENGY_RUST_STATIC)
+    if(WIN32)
+      target_link_libraries(pengy_window_geometry_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        ws2_32 userenv ntdll bcrypt advapi32
+      )
+    elseif(APPLE)
+      target_link_libraries(pengy_window_geometry_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        "${OPENSSL_ROOT_DIR}/lib/libssl.dylib"
+        "${OPENSSL_ROOT_DIR}/lib/libcrypto.dylib"
+        "-framework Security" "-framework CoreFoundation" "-framework SystemConfiguration"
+        pthread dl
+      )
+    else()
+      target_link_libraries(pengy_window_geometry_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        OpenSSL::SSL OpenSSL::Crypto
+        pthread dl m
+      )
+    endif()
+  else()
+    target_link_libraries(pengy_window_geometry_test PRIVATE
+      Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+      ${PENGY_CORE_LIB}
+    )
+  endif()
+  add_test(NAME pengy_window_geometry_test COMMAND pengy_window_geometry_test)
 endif()

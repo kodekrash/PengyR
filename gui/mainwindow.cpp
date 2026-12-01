@@ -87,6 +87,24 @@ QPair<QString, QString> chatIdentity(const QJsonObject& config) {
 
 } // namespace
 
+/// The window's geometry, stashed in settings.json as a base64 blob under
+/// `window_geometry` (`QWidget::saveGeometry`'s own opaque format: size,
+/// position, and the maximized/fullscreen flags, so a maximized window reopens
+/// maximized). Config is the shared settings file, not QSettings, because all
+/// three editions read and write it and a second store would be a second place
+/// for a preference to hide. The Rust `Config` struct does not name the key --
+/// `#[serde(flatten)] extra` carries it through every load/save unchanged, so
+/// no core change is needed.
+static const char* const kWindowGeometryKey = "window_geometry";
+
+/// Read back a blob written by `saveGeometry`, or a null array when there is
+/// none (first run) or it is not a string.
+static QByteArray savedWindowGeometry(const QJsonObject& config) {
+    const QJsonValue v = config.value(QLatin1String(kWindowGeometryKey));
+    if (!v.isString()) return QByteArray();
+    return QByteArray::fromBase64(v.toString().toLatin1());
+}
+
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Load config
     char* cfgJson = pengy_config_load();
@@ -114,6 +132,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_confirmTimer = new QTimer(this);
     m_confirmTimer->setInterval(100);
     connect(m_confirmTimer, &QTimer::timeout, this, &MainWindow::pollToolConfirmation);
+
+    // Reopen where the window was left. After setupUi() (so the resize() there is
+    // overridden) but before show() (Qt's documented order). restoreGeometry also
+    // puts a window back on the available screen if the display it was saved on
+    // is gone, so no check of our own is wanted here.
+    const QByteArray geometry = savedWindowGeometry(m_config);
+    if (!geometry.isEmpty())
+        restoreGeometry(geometry);
 
     // Restore open tabs from config, or create initial chat
     QJsonArray openArr = m_config["open_tabs"].toArray();
@@ -521,6 +547,15 @@ void MainWindow::saveOpenTabs() {
     for (const auto& key : m_openTabs.keys())
         arr.append(key);
     m_config["open_tabs"] = arr;
+    QByteArray json = QJsonDocument(m_config).toJson(QJsonDocument::Compact);
+    pengy_config_save(json.constData());
+}
+
+void MainWindow::saveWindowGeometry() {
+    // saveGeometry() is the whole window, including whether it is maximized, and
+    // unlike the size alone it is also what a tiling compositor gets to interpret.
+    m_config[QLatin1String(kWindowGeometryKey)] =
+        QString::fromLatin1(saveGeometry().toBase64());
     QByteArray json = QJsonDocument(m_config).toJson(QJsonDocument::Compact);
     pengy_config_save(json.constData());
 }
@@ -1679,6 +1714,7 @@ void MainWindow::updateQuickSettingsFor(TabSession* session) {
 // ── Clean shutdown ────────────────────────────────────────────────
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    saveWindowGeometry();
     saveOpenTabs();
     for (auto& session : m_openTabs) {
         if (!session.chat.isEmpty()) {

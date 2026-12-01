@@ -92,6 +92,7 @@ private:
     void onTabChanged(int index);
     TabSession* tabForChat(const QString& chatId);
     void saveOpenTabs();
+    void saveWindowGeometry();
     void updateTabTitle(TabSession* session);
     void loadIntoNewTab(const QString& chatId);
 
