@@ -6,6 +6,10 @@ gui/build/
 gui/build_ci*/
 gui/build_macos/
 gui/build_windows/
+# In-tree CMake build directories at the repo root, whatever they are called
+# (build-gui, build-gui-tests, build_test, …). The trailing slash matters: it
+# keeps the build_*.sh and build_windows.bat scripts tracked.
+/build*/
 
 # Release/package artifacts
 *.deb
@@ -43,4 +47,3 @@ Thumbs.db
 # Claude Code
 .claude/
 CLAUDE.md
-gui/build_test/
