@@ -39,6 +39,7 @@
 #include <QMimeType>
 #include <QCloseEvent>
 #include <QScreen>
+#include <QDateTime>
 #include <QScrollArea>
 #include <QGroupBox>
 #include <QButtonGroup>
@@ -87,6 +88,33 @@ QPair<QString, QString> chatIdentity(const QJsonObject& config) {
 
 } // namespace
 
+/// The window's geometry, stashed in settings.json as a base64 blob under
+/// `window_geometry` (`QWidget::saveGeometry`'s own opaque format: size,
+/// position, and the maximized/fullscreen flags, so a maximized window reopens
+/// maximized). Config is the shared settings file, not QSettings, because all
+/// three editions read and write it and a second store would be a second place
+/// for a preference to hide. The Rust `Config` struct does not name the key --
+/// `#[serde(flatten)] extra` carries it through every load/save unchanged, so
+/// no core change is needed.
+static const char* const kWindowGeometryKey = "window_geometry";
+
+/// Read back a blob written by `saveGeometry`, or a null array when there is
+/// none (first run) or it is not a string.
+static QByteArray savedWindowGeometry(const QJsonObject& config) {
+    const QJsonValue v = config.value(QLatin1String(kWindowGeometryKey));
+    if (!v.isString()) return QByteArray();
+    return QByteArray::fromBase64(v.toString().toLatin1());
+}
+
+/// The local wall-clock stamp written onto a message as it is created, in the
+/// same format as the Rust core's `chat_manager::now_ts` and `Chat::created_at`
+/// ("YYYY-MM-DDTHH:MM:SS"). Kept local rather than fetched over FFI because it
+/// is a display string the view parses back, not protocol data -- and because
+/// it must be identical whichever edition wrote the message.
+static QString localTimestamp() {
+    return QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+}
+
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Load config
     char* cfgJson = pengy_config_load();
@@ -114,6 +142,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     m_confirmTimer = new QTimer(this);
     m_confirmTimer->setInterval(100);
     connect(m_confirmTimer, &QTimer::timeout, this, &MainWindow::pollToolConfirmation);
+
+    // Reopen where the window was left. After setupUi() (so the resize() there is
+    // overridden) but before show() (Qt's documented order). restoreGeometry also
+    // puts a window back on the available screen if the display it was saved on
+    // is gone, so no check of our own is wanted here.
+    const QByteArray geometry = savedWindowGeometry(m_config);
+    if (!geometry.isEmpty())
+        restoreGeometry(geometry);
 
     // Restore open tabs from config, or create initial chat
     QJsonArray openArr = m_config["open_tabs"].toArray();
@@ -585,6 +621,9 @@ QJsonObject MainWindow::assistantDisplayMessage(const QJsonObject& msg) {
         display["reasoning_content"] = msg["reasoning_content"];
     else if (msg.contains("reasoning"))
         display["reasoning_content"] = msg["reasoning"];
+    // Carried through so the transcript can draw it; the view never writes it
+    // back, and the core strips it from anything sent to a provider.
+    if (msg.contains("ts")) display["ts"] = msg["ts"];
     return display;
 }
 
@@ -595,6 +634,7 @@ void MainWindow::renderMessage(ChatView* view, const QJsonObject& msg, int index
         QJsonObject display;
         display["content"] = msg["content"];
         display["attachments"] = msg["attachments"];
+        display["ts"] = msg["ts"];
         view->appendMessage("user", display, false, index);
 
     } else if (role == "assistant") {
@@ -871,12 +911,14 @@ void MainWindow::startTurn(TabSession* session, const QString& text, const QStri
     userMsg["role"] = "user";
     userMsg["content"] = text;
     if (!attachmentRefs.isEmpty()) userMsg["attachments"] = attachmentRefs;
+    userMsg["ts"] = localTimestamp();
     QJsonArray messages = session->chat["messages"].toArray();
     messages.append(userMsg);
     session->chat["messages"] = messages;
     QJsonObject display;
     display["content"] = text;
     display["attachments"] = attachmentRefs;
+    display["ts"] = userMsg["ts"];
     session->chatView->appendMessage("user", display, true, messages.size() - 1);
 
     // Update title from first message
@@ -1152,6 +1194,9 @@ void MainWindow::onWorkerEvent(const QString& eventJson) {
 
     } else if (type == "assistant_tool_calls") {
         QJsonObject msg = event["message"].toObject();
+        // A narration message is a real assistant turn, so it carries a time.
+        if (!msg["content"].toString().trimmed().isEmpty() && !msg.contains("ts"))
+            msg["ts"] = localTimestamp();
         // The narration the model wrote alongside its tool calls is persisted
         // and shows on reload, so it has to render live too -- before the tool
         // cards, which is the order it was written in.
@@ -1211,6 +1256,7 @@ void MainWindow::handleFinalResponse(TabSession* session, const QJsonObject& res
             asstMsg["role"] = "assistant";
             asstMsg["content"] = content;
         }
+        if (!asstMsg.contains("ts")) asstMsg["ts"] = localTimestamp();
         QJsonArray messages = session->chat["messages"].toArray();
         messages.append(asstMsg);
         session->chat["messages"] = messages;
@@ -1222,6 +1268,7 @@ void MainWindow::handleFinalResponse(TabSession* session, const QJsonObject& res
             display["reasoning_content"] = asstMsg["reasoning_content"];
         else if (asstMsg.contains("reasoning"))
             display["reasoning_content"] = asstMsg["reasoning"];
+        display["ts"] = asstMsg["ts"];
         session->chatView->appendMessage("assistant", display, true, messages.size() - 1);
     }
     // Persist metrics even if the final response has no visible content.
@@ -1682,6 +1729,9 @@ void MainWindow::updateQuickSettingsFor(TabSession* session) {
 // ── Clean shutdown ────────────────────────────────────────────────
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    // Save the geometry and open tabs together in one settings write.
+    m_config[QLatin1String(kWindowGeometryKey)] =
+        QString::fromLatin1(saveGeometry().toBase64());
     saveOpenTabs();
     for (auto& session : m_openTabs) {
         if (!session.chat.isEmpty()) {

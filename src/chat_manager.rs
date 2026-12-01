@@ -60,6 +60,22 @@ pub struct ChatMessage {
     pub reasoning: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_details: Option<serde_json::Value>,
+    /// When this message was created, local time (see `now_ts`). Never sent to
+    /// a provider: `provider_messages()` clears it. `None` for every message
+    /// written before this field existed, and for the tool traffic that the
+    /// transcript does not timestamp.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ts: Option<String>,
+}
+
+/// Local wall-clock time, `YYYY-MM-DDTHH:MM:SS`, matching `Chat::created_at`.
+///
+/// Display-only metadata: `provider_messages()` clears it before any request is
+/// built, so it never reaches a provider and costs no tokens. Stored in the
+/// chat file, not the transcript body, so an existing chat keeps its messages
+/// and simply has no timestamps -- nothing to migrate and nothing to backfill.
+pub fn now_ts() -> String {
+    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
 impl ChatMessage {
@@ -73,6 +89,7 @@ impl ChatMessage {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 
@@ -86,6 +103,7 @@ impl ChatMessage {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 }
@@ -632,6 +650,7 @@ pub fn clean_dangling_tool_calls(messages: &[ChatMessage]) -> Vec<ChatMessage> {
                     reasoning_content: None,
                     reasoning: None,
                     reasoning_details: None,
+                    ts: None,
                 });
             }
         }
@@ -798,6 +817,52 @@ fn backup_corrupt_file(path: &std::path::Path) {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_stored_timestamp_survives_a_round_trip() {
+        // The chat file must keep `ts` -- if it were dropped on load, the
+        // transcript would lose every timestamp on the next reload.
+        let mut msg = ChatMessage::new("user", Some(serde_json::json!("hello")));
+        msg.ts = Some(now_ts());
+        let json = serde_json::to_string(&msg).unwrap();
+        assert!(json.contains("\"ts\""), "ts must be serialised: {json}");
+        let back: ChatMessage = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.ts, msg.ts);
+    }
+
+    #[test]
+    fn a_message_without_a_timestamp_loads_and_stays_absent() {
+        // Every message written before this field existed has no `ts`. Loading
+        // must not invent one, and saving must not add the key.
+        let back: ChatMessage =
+            serde_json::from_str(r#"{"role":"user","content":"old"}"#).unwrap();
+        assert_eq!(back.ts, None);
+        let json = serde_json::to_string(&back).unwrap();
+        assert!(!json.contains("\"ts\""), "absent must stay absent: {json}");
+    }
+
+    #[test]
+    fn the_cleaned_view_keeps_timestamps() {
+        // clean_dangling_tool_calls runs on the *stored* history before it is
+        // sent, so it must not be the thing that eats `ts` -- that is
+        // provider_messages' job, and only there.
+        let mut user = ChatMessage::new("user", Some(serde_json::json!("hello")));
+        user.ts = Some("2026-12-01T09:30:00".into());
+        let cleaned = clean_dangling_tool_calls(&[user]);
+        assert_eq!(cleaned[0].ts.as_deref(), Some("2026-12-01T09:30:00"));
+    }
+
+    #[test]
+    fn now_ts_is_the_stored_format() {
+        // Same shape as Chat::created_at, which the GUI parses for display.
+        let ts = now_ts();
+        assert_eq!(ts.len(), 19, "{ts}");
+        assert_eq!(ts.as_bytes()[4], b'-');
+        assert_eq!(ts.as_bytes()[10], b'T');
+        assert_eq!(ts.as_bytes()[13], b':');
+        assert_eq!(ts.as_bytes()[16], b':');
+        assert!(ts.starts_with(&chrono::Local::now().format("%Y-%m-%d").to_string()));
+    }
     use super::*;
 
     fn user_msg(content: &str) -> ChatMessage {
@@ -810,6 +875,7 @@ mod tests {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 
@@ -823,6 +889,7 @@ mod tests {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 
@@ -846,6 +913,7 @@ mod tests {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 
@@ -859,6 +927,7 @@ mod tests {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 
