@@ -24,6 +24,7 @@ PengyR stores its settings in `~/.config/pengy/settings.json`. This file is shar
 | `ui_scale` | int | `100` | GUI only. UI scale percentage (75, 100, 125, 150, 175, 200). Restart required for full native-widget scaling. |
 | `theme_mode` | string | `system` | GUI only. `system` (follow OS), `light`, or `dark`. |
 | `theme_accent` | string | `default` | GUI only. `default`, `blue`, `teal`, `green`, `orange`, `red`, `pink`, or `purple`. |
+| `window_geometry` | string | `""` | GUI only. Base64 of Qt's saved window geometry (size, position, maximized/fullscreen state), written on close and restored on the next launch. Managed by the GUI; there is nothing to set by hand, and deleting the key resets the window to its default size and position. |
 
 ## Context pressure and reply recovery (all editions)
 
