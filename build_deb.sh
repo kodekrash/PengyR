@@ -32,10 +32,10 @@ mkdir -p "$STAGING/usr/share/icons/hicolor/256x256/apps"
 mkdir -p "$STAGING/usr/share/doc/pengy"
 mkdir -p "$STAGING/DEBIAN"
 
-cp "$ROOT/gui/build/pengy"           "$STAGING/usr/bin/pengy"
+cp "$ROOT/gui/build/pengy-kodekrash" "$STAGING/usr/bin/pengy-kodekrash"
 cp "$ROOT/target/release/pengy-cli"  "$STAGING/usr/bin/pengy-cli"
 cp "$ROOT/target/release/pengy-web"  "$STAGING/usr/bin/pengy-web"
-chmod 755 "$STAGING/usr/bin/pengy" "$STAGING/usr/bin/pengy-cli" "$STAGING/usr/bin/pengy-web"
+chmod 755 "$STAGING/usr/bin/pengy-kodekrash" "$STAGING/usr/bin/pengy-cli" "$STAGING/usr/bin/pengy-web"
 
 cp "$ROOT/pengy.png" "$STAGING/usr/share/icons/hicolor/256x256/apps/pengy.png"
 

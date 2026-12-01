@@ -33,6 +33,13 @@ else()
   set(PENGY_PLATFORM "Linux")
 endif()
 message(STATUS "Platform: ${PENGY_PLATFORM}")
+# Fork identity for the produced binaries. Empty by default so upstream and any
+# other clone build plain `pengy`; this fork configures it (see appimage/build.sh
+# and the release workflow). Declared here because the OUTPUT_NAME below reads
+# it, and a cache variable set later would be read before it exists. It renames
+# the output only: the CMake target name, the desktop entry's own file name and
+# the icon stay as they are.
+set(PENGY_FORK_SUFFIX "" CACHE STRING "Suffix for the built binary name, e.g. kodekrash")
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Svg)
 
@@ -97,6 +104,15 @@ add_executable(pengy WIN32
 if(WIN32)
   enable_language(RC)
   target_sources(pengy PRIVATE pengy.rc)
+endif()
+
+# This fork's binaries carry its own name, so an installed pengy-kodekrash never
+# shadows -- or is shadowed by -- an upstream pengy from a distro package. Set
+# after the target exists; the CMake target name stays `pengy` because every
+# test target and add_custom_command refers to it.
+if(PENGY_FORK_SUFFIX)
+  set_target_properties(pengy PROPERTIES OUTPUT_NAME "pengy-${PENGY_FORK_SUFFIX}")
+  message(STATUS "Fork suffix: ${PENGY_FORK_SUFFIX} (binary: pengy-${PENGY_FORK_SUFFIX})")
 endif()
 
 # ── Link ──────────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ sudo apt install build-essential cmake qt6-base-dev qt6-wayland libgl-dev
 ./build_linux.sh
 
 # GUI
-./gui/build/pengy
+./gui/build/pengy-kodekrash
 
 # CLI
 ./target/release/pengy-cli

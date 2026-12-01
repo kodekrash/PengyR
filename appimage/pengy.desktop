@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Pengy
 Comment=LLM Chat Desktop Application
-Exec=pengy
+Exec=pengy-kodekrash
 Icon=pengy
 Type=Application
 Categories=Utility;Development;

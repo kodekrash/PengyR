@@ -9,6 +9,14 @@ TOOLS="$APPIMAGE_DIR/tools"
 APPDIR="$APPIMAGE_DIR/PengyR.AppDir"
 PROJECT_ROOT="$(dirname "$ROOT")"
 
+# This fork names its binary and its AppImage after itself, so an installed
+# pengy-kodekrash never shadows an upstream pengy from a distro package. Keep it
+# in step with the desktop entry's Exec= below, or the AppImage will launch
+# nothing.
+FORK_SUFFIX="kodekrash"
+APP_BINARY="pengy-$FORK_SUFFIX"
+APPIMAGE_NAME="PengyR-$FORK_SUFFIX-x86_64.AppImage"
+
 echo "==> Cleaning AppDir..."
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
@@ -24,12 +32,12 @@ cargo build --release 2>&1 | tail -3
 echo "==> Building Qt GUI..."
 cd "$PROJECT_ROOT/gui"
 mkdir -p build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release 2>&1 | grep "Pengy core"
+cmake .. -DCMAKE_BUILD_TYPE=Release -DPENGY_FORK_SUFFIX="$FORK_SUFFIX" 2>&1 | grep -E "Pengy core|Fork suffix"
 make -j$(nproc) 2>&1 | tail -3
 
 # 3. Copy binary + assets to AppDir
 echo "==> Assembling AppDir..."
-cp "$PROJECT_ROOT/gui/build/pengy" "$APPDIR/usr/bin/"
+cp "$PROJECT_ROOT/gui/build/$APP_BINARY" "$APPDIR/usr/bin/"
 cp "$APPIMAGE_DIR/pengy.desktop" "$APPDIR/usr/share/applications/"
 cp "$APPIMAGE_DIR/pengy.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
 cp "$APPIMAGE_DIR/pengy.png" "$APPDIR/pengy.png"
@@ -122,7 +130,7 @@ done < <(find "$APPDIR/usr/plugins" -type f -name '*.so' \( -path '*/platforms/l
 # 5. Run linuxdeploy with Qt plugin
 echo "==> Bundling with linuxdeploy..."
 export QML_SOURCES_PATHS="$PROJECT_ROOT/gui"
-export LDAI_OUTPUT="$PROJECT_ROOT/PengyR-x86_64.AppImage"
+export LDAI_OUTPUT="$PROJECT_ROOT/$APPIMAGE_NAME"
 
 "$TOOLS/linuxdeploy-x86_64.AppImage" \
     --appdir "$APPDIR" \
@@ -169,4 +177,4 @@ done < <(find "$APPDIR/usr/plugins" -type f -name '*.so' \( -path '*/platforms/l
 
 echo ""
 echo "==> Done!"
-ls -lh "$PROJECT_ROOT/PengyR-x86_64.AppImage" 2>/dev/null || echo "AppImage not found, check output above"
+ls -lh "$PROJECT_ROOT/$APPIMAGE_NAME" 2>/dev/null || echo "AppImage not found, check output above"

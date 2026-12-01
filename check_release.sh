@@ -176,26 +176,26 @@ echo "--- Qt GUI build ---"
 # Same currency rule, including the Rust sources the GUI links through FFI and
 # Cargo.toml (the GUI's version.h is generated from it at configure time).
 gui_newer=""
-if [ -f gui/build/pengy ]; then
+if [ -f gui/build/pengy-kodekrash ]; then
     gui_newer=$(find gui \( -name '*.cpp' -o -name '*.h' -o -name 'CMakeLists.txt' -o -name 'Info.plist' \) \
-        -newer gui/build/pengy -print -quit 2>/dev/null)
-    [ -z "$gui_newer" ] && gui_newer=$(find src Cargo.toml -name '*.rs' -newer gui/build/pengy -print -quit 2>/dev/null)
-    [ -z "$gui_newer" ] && [ Cargo.toml -nt gui/build/pengy ] && gui_newer="Cargo.toml"
+        -newer gui/build/pengy-kodekrash -print -quit 2>/dev/null)
+    [ -z "$gui_newer" ] && gui_newer=$(find src Cargo.toml -name '*.rs' -newer gui/build/pengy-kodekrash -print -quit 2>/dev/null)
+    [ -z "$gui_newer" ] && [ Cargo.toml -nt gui/build/pengy-kodekrash ] && gui_newer="Cargo.toml"
     # The GUI links the Rust core, so a rebuilt lib forces a relink even when no
     # source file changed (e.g. after a cargo clean).
     if [ -z "$gui_newer" ]; then
         for lib in target/release/libpengy_core.a target/release/libpengy_core.so; do
-            [ -f "$lib" ] && [ "$lib" -nt gui/build/pengy ] && gui_newer="$lib"
+            [ -f "$lib" ] && [ "$lib" -nt gui/build/pengy-kodekrash ] && gui_newer="$lib"
         done
     fi
 fi
-if [ -f gui/build/pengy ] && [ -z "$gui_newer" ]; then
+if [ -f gui/build/pengy-kodekrash ] && [ -z "$gui_newer" ]; then
     ok "GUI already built and current"
 else
-    [ -n "$gui_newer" ] && echo "  $gui_newer is newer than gui/build/pengy — rebuilding"
+    [ -n "$gui_newer" ] && echo "  $gui_newer is newer than gui/build/pengy-kodekrash — rebuilding"
     echo "  Building GUI..."
     mkdir -p gui/build && cd gui/build
-    if cmake .. -DCMAKE_BUILD_TYPE=Release > /tmp/pengyr_gui.log 2>&1 && \
+    if cmake .. -DCMAKE_BUILD_TYPE=Release -DPENGY_FORK_SUFFIX=kodekrash > /tmp/pengyr_gui.log 2>&1 && \
        make -j$(nproc) >> /tmp/pengyr_gui.log 2>&1; then
         ok "GUI built successfully"
     else
@@ -206,7 +206,7 @@ fi
 
 # ── 9. Verify binaries exist ───────────────────────────────────────
 echo "--- Verify binaries ---"
-for bin in gui/build/pengy target/release/pengy-cli target/release/pengy-web; do
+for bin in gui/build/pengy-kodekrash target/release/pengy-cli target/release/pengy-web; do
     if [ ! -f "$bin" ]; then
         warn "$bin not found"
         continue

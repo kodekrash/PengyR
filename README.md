@@ -29,7 +29,7 @@ Pre-built binaries are on the [Releases page](https://github.com/patw/PengyR/rel
 
 | Platform | Format |
 |----------|--------|
-| **Linux** | `PengyR-x86_64.AppImage` (portable) · `.deb` (Debian/Ubuntu) |
+| **Linux** | `PengyR-kodekrash-x86_64.AppImage` (portable) · `.deb` (Debian/Ubuntu) |
 | **macOS** | `PengyR-<arch>.dmg` (arm64 / x86_64) |
 | **Windows** | `PengyR-Windows-<version>.msi` (per-user installer, no admin needed) · `PengyR-Windows-<version>.zip` (portable) |
 
@@ -51,7 +51,7 @@ curl --proto '=https' --tls v1.2 -sSf https://sh.rustup.rs | sh
 ./build_linux.sh
 
 # GUI
-./gui/build/pengy
+./gui/build/pengy-kodekrash
 
 # CLI
 ./target/release/pengy-cli                                    # interactive

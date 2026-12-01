@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build PengyR for Linux
-# Output: PengyR-x86_64.AppImage (portable) or gui/build/pengy (native)
+# Output: PengyR-kodekrash-x86_64.AppImage (portable) or gui/build/pengy-kodekrash (native)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -15,14 +15,14 @@ cargo build --release --workspace
 echo "==> Building Qt6 GUI..."
 mkdir -p gui/build
 cd gui/build
-cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake .. -DCMAKE_BUILD_TYPE=Release -DPENGY_FORK_SUFFIX=kodekrash
 make -j$(nproc)
 
 echo ""
 echo "==> Done!"
-echo "    GUI: gui/build/pengy"
+echo "    GUI: gui/build/pengy-kodekrash"
 echo "    CLI: target/release/pengy-cli"
 echo "    Web: target/release/pengy-web [port]"
 echo ""
-echo "==> Run with: ./gui/build/pengy"
+echo "==> Run with: ./gui/build/pengy-kodekrash"
 echo "==> To create AppImage: cd appimage && ./build.sh"
