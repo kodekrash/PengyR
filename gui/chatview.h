@@ -99,6 +99,8 @@ private:
     void invalidateAll();
     int toolBlockIndex(const QString& toolCallId) const;
     QString renderMessage(const QJsonObject& msg, int idx) const;
+    QString roleHeader(const QString& roleClass, const QString& label, const QString& ts) const;
+    QString formatTimestamp(const QString& ts) const;
     QString renderToolBlock(const QJsonObject& msg) const;
     QString renderReasoningBlock(const QString& reasoning, int idx) const;
     QString markdownToHtml(const QString& md) const;

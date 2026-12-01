@@ -105,6 +105,21 @@ img { max-width:600px; }
 .attachment-unavailable { color:%16; font-size:0.85em; padding:6px; border:1px dashed %6; }
 .role-user { color:%8; font-weight:bold; font-size:0.9em; margin:8px 0 2px 0; }
 .role-assistant { color:%10; font-weight:bold; font-size:0.9em; margin:8px 0 2px 0; }
+/* A turn's own header line: the role label on the left, the local time it was
+   written on the right, on one baseline. Qt's rich-text CSS supports single
+   class selectors but NOT descendant ones (`.role-header td` never matches), so
+   each element carries its own flat class rather than relying on a combination. */
+.role-header { border:0; margin:10px 0 2px 0; }
+.role-cell { border:0; padding:0; }
+.role-label { font-weight:bold; font-size:0.9em; }
+.role-time { font-size:0.78em; color:%16; }
+/* A turn is one exchange. The boundary between two of them is an <hr>, not a
+   border on the wrapper div: Qt's rich text draws borders for text tables and
+   table cells only, and silently ignores them on a block element (verified -- a
+   `border-top` on a div renders nothing, an <hr> does). */
+.turn { padding-top:2px; }
+.turn-first { padding-top:0; }
+.turn-rule { margin:8px 0 0 0; }
 .tool-card { border:1px solid %11; padding:4px 8px; margin:6px 0; background-color:%12; }
 .tool-link { color:%5; text-decoration:none; font-weight:bold; }
 .tool-pre { background-color:%13; color:%14; padding:4px; margin:2px 0; font-size:0.9em; }
@@ -175,6 +190,10 @@ void ChatView::appendMessage(const QString& role, const QJsonValue& content, boo
         msg["role"] = "user";
         msg["content"] = obj["content"];
         msg["attachments"] = obj["attachments"];
+        // Carried through explicitly: this builds a fresh object rather than
+        // copying the caller's, so a field not named here is silently dropped
+        // and the timestamp would never reach the transcript.
+        msg["ts"] = obj["ts"];
         if (source >= 0) msg["source"] = source;
         m_messages.append(msg);
         m_htmlCache.append(QString());
@@ -604,7 +623,15 @@ QString ChatView::buildHtml() {
     while (m_htmlCache.size() > m_messages.size()) m_htmlCache.removeLast();
 
     QString html = QString("<html><head><style>%1</style></head><body>").arg(m_cachedCss);
+    bool turnOpen = false;
     for (int i = 0; i < m_messages.size(); ++i) {
+        if (m_messages[i].toObject().value("role").toString() == "user") {
+            // An exchange starts at the user message and contains its replies and tools.
+            // A transcript can be empty or have leading messages outside any exchange.
+            html += turnOpen ? "</div><hr class='turn-rule'><div class='turn'>"
+                             : "<div class='turn turn-first'>";
+            turnOpen = true;
+        }
         if (m_htmlCache[i].isNull()) {
             QString rendered = renderMessage(m_messages[i].toObject(), i);
             // renderMessage may legitimately produce nothing (e.g. an empty
@@ -615,6 +642,7 @@ QString ChatView::buildHtml() {
         }
         html += m_htmlCache[i];
     }
+    if (turnOpen) html += "</div>\n";
     html += "</body></html>";
     return html;
 }
@@ -634,9 +662,11 @@ QString ChatView::renderMessage(const QJsonObject& msg, int idx) const {
                 gallery += "<span class='attachment-unavailable'>Attachment unavailable</span>";
             }
         }
-        return QString("<p class='role-user'>%1</p><div class='attachment-gallery'>%2</div><p style='margin:2px 0 10px 0;white-space:pre-wrap;'>%3</p>").arg(escapeHtml(m_userLabel), gallery, m_hitMarks.contains(idx)
-                    ? markSearchTerms(escapeHtml(msg["content"].toString()), m_hitMarks.value(idx))
-                    : escapeHtml(msg["content"].toString()));
+        return roleHeader("role-user", m_userLabel, msg["ts"].toString())
+             + QString("<div class='attachment-gallery'>%1</div><p style='margin:2px 0 10px 0;white-space:pre-wrap;'>%2</p>")
+                   .arg(gallery, m_hitMarks.contains(idx)
+                       ? markSearchTerms(escapeHtml(msg["content"].toString()), m_hitMarks.value(idx))
+                       : escapeHtml(msg["content"].toString()));
 
     } else if (role == "assistant") {
         QString content = msg["content"].toString();
@@ -645,11 +675,10 @@ QString ChatView::renderMessage(const QJsonObject& msg, int idx) const {
         if (msg.contains("reasoning_content")) {
             parts += renderReasoningBlock(msg["reasoning_content"].toString(), idx);
         }
-        parts += QString(
-            "<p class='role-assistant'>%1</p>"
-            "<div style='margin:2px 0 10px 0;'>%2</div>"
-        ).arg(escapeHtml(m_assistantLabel), m_hitMarks.contains(idx) ? markSearchTerms(markdownToHtml(content), m_hitMarks.value(idx))
-                                       : markdownToHtml(content));
+        parts += roleHeader("role-assistant", m_assistantLabel, msg["ts"].toString())
+               + QString("<div style='margin:2px 0 10px 0;'>%1</div>")
+                     .arg(m_hitMarks.contains(idx) ? markSearchTerms(markdownToHtml(content), m_hitMarks.value(idx))
+                                                   : markdownToHtml(content));
         return parts;
 
     } else if (role == "tool_block") {
@@ -663,6 +692,36 @@ QString ChatView::renderMessage(const QJsonObject& msg, int idx) const {
     }
 
     return "";
+}
+
+/// The header line for a message: the role label on the left, the local time it
+/// was written on the right, on one line. A message with no `ts` -- every
+/// message written before timestamps existed, and the tool traffic -- renders
+/// the label alone, so an old chat looks exactly as it did.
+QString ChatView::roleHeader(const QString& roleClass, const QString& label, const QString& ts) const {
+    const QString escapedLabel = escapeHtml(label);
+    if (ts.isEmpty())
+        return QString("<p class='role-header %1'><span class='role-label'>%2</span></p>")
+            .arg(roleClass, escapedLabel);
+    return QString(
+        "<table class='role-header' width='100%' cellspacing='0' cellpadding='0'><tr>"
+        "<td class='role-cell' align='left'><span class='%1 role-label'>%2</span></td>"
+        "<td class='role-cell' align='right'><span class='role-time'>%3</span></td>"
+        "</tr></table>")
+        .arg(roleClass, escapedLabel, escapeHtml(formatTimestamp(ts)));
+}
+
+/// `2026-12-01T09:30:00` -> `09:30`. The date is added only when it is not
+/// today, because within one sitting the clock time is the part that matters
+/// and a column of repeated dates is noise. Anything unparseable is returned
+/// untouched rather than guessed at.
+QString ChatView::formatTimestamp(const QString& ts) const {
+    const QDateTime parsed = QDateTime::fromString(ts, QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    if (!parsed.isValid()) return ts;
+    const QDateTime now = QDateTime::currentDateTime();
+    return (parsed.date() == now.date())
+        ? parsed.toString(QStringLiteral("HH:mm"))
+        : parsed.toString(QStringLiteral("MMM d HH:mm"));
 }
 
 QString ChatView::renderReasoningBlock(const QString& reasoning, int idx) const {

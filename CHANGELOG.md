@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **The desktop window reopens where you left it.** Pengy remembers the window size, position, and maximized/fullscreen state on close. First launch keeps the existing defaults.
+- **The desktop transcript shows message timestamps and separates exchanges.** New user and assistant messages show the local time (and the date for older messages). Existing messages without a timestamp stay unlabeled. Timestamps are kept in chat history and omitted from provider requests.
 
 ## v1.16.1 — 2026-11-22
 

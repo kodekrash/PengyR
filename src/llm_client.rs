@@ -906,6 +906,11 @@ fn provider_messages(messages: &[ChatMessage], keep_turns: usize) -> Vec<ChatMes
     let keep_from = if keep_turns == 0 { 0 } else { user_indices.len().saturating_sub(keep_turns) };
     let mut view: Vec<ChatMessage> = messages.iter().enumerate().map(|(index, original)| {
         let mut msg = original.clone();
+        // Local display metadata is not part of the protocol. Cleared here --
+        // the one place every request's message list is built, including the
+        // context-recovery and image-retry rebuilds below -- rather than at each
+        // call site, so a new frontend cannot leak it by forgetting to strip.
+        msg.ts = None;
         let refs = std::mem::take(&mut msg.attachments);
         let retained = msg.role == "user" && !refs.is_empty()
             && user_indices.iter().position(|i| *i == index).map(|n| n >= keep_from).unwrap_or(false);
@@ -1516,6 +1521,7 @@ pub async fn chat(
                     // Native proxy state is opaque and required to resume tool turns,
                     // regardless of the UI preference for ordinary reasoning fields.
                     reasoning_details: preserved_reasoning_details(msg, preserve_reasoning),
+                    ts: None,
                 };
 
                 let _ = event_tx.send(LlmEvent::AssistantToolCalls {
@@ -1553,6 +1559,7 @@ pub async fn chat(
                                     reasoning_content: None,
                                     reasoning: None,
                                     reasoning_details: None,
+                                    ts: None,
                                 });
                                 let _ = event_tx.send(LlmEvent::ToolResult {
                                     tool_call_id: tc_id.clone(),
@@ -1586,6 +1593,7 @@ pub async fn chat(
                                     reasoning_content: None,
                                     reasoning: None,
                                     reasoning_details: None,
+                                    ts: None,
                                 });
                                 let _ = event_tx.send(LlmEvent::QuestionResult {
                                     tool_call_id: tc_id.clone(),
@@ -1608,6 +1616,7 @@ pub async fn chat(
                                     reasoning_content: None,
                                     reasoning: None,
                                     reasoning_details: None,
+                                    ts: None,
                                 });
                                 let _ = event_tx.send(LlmEvent::ToolResult {
                                     tool_call_id: tc_id.clone(),
@@ -1647,6 +1656,7 @@ pub async fn chat(
                             reasoning_content: None,
                             reasoning: None,
                             reasoning_details: None,
+                            ts: None,
                         });
 
                         let _ = event_tx.send(LlmEvent::ToolResult {
@@ -1683,6 +1693,7 @@ pub async fn chat(
                                     reasoning_content: None,
                                     reasoning: None,
                                     reasoning_details: None,
+                                    ts: None,
                                 });
 
                                 let _ = event_tx.send(LlmEvent::ToolResult {
@@ -1711,6 +1722,7 @@ pub async fn chat(
                                     reasoning_content: None,
                                     reasoning: None,
                                     reasoning_details: None,
+                                    ts: None,
                                 });
 
                                 let _ = event_tx.send(LlmEvent::ToolResult {
@@ -1754,6 +1766,7 @@ pub async fn chat(
                         reasoning_content: None,
                         reasoning: None,
                         reasoning_details: None,
+                        ts: None,
                     });
                 }
 
@@ -1805,6 +1818,7 @@ pub async fn chat(
                 None
             },
             reasoning_details: preserved_reasoning_details(msg, preserve_reasoning),
+            ts: None,
         };
         let _ = event_tx.send(LlmEvent::FinalResponse {
             content,
@@ -2370,6 +2384,39 @@ mod tests {
         assert_eq!(provider.len(), 2);
         assert!(provider.iter().all(|message| message.attachments.is_empty()));
     }
+
+    #[test]
+    fn provider_messages_drops_local_timestamps() {
+        // `ts` is display metadata the transcript draws; a provider must never
+        // see it. Asserted on the serialised payload as well as the struct,
+        // because the payload is what actually goes over the wire.
+        let mut user = ChatMessage::new("user", Some(serde_json::json!("hello")));
+        user.ts = Some("2026-12-01T09:30:00".into());
+        let mut assistant = ChatMessage::new("assistant", Some(serde_json::json!("hi")));
+        assistant.ts = Some("2026-12-01T09:30:04".into());
+
+        let provider = provider_messages(&[user, assistant], 0);
+        assert!(provider.iter().all(|m| m.ts.is_none()), "ts must be cleared");
+        let payload = serde_json::to_string(&provider).unwrap();
+        assert!(!payload.contains("2026-12-01T09:30"),
+                "no timestamp may reach the payload: {payload}");
+        assert!(!payload.contains("\"ts\""),
+                "the key itself must be absent: {payload}");
+        // And the rest of the message is untouched.
+        assert_eq!(provider[0].content, Some(serde_json::json!("hello")));
+    }
+
+    #[test]
+    fn provider_messages_with_images_also_drops_timestamps() {
+        // The image path goes through provider_messages_with_images, which calls
+        // provider_messages for the rejected case; both branches must strip.
+        let mut user = ChatMessage::new("user", Some(serde_json::json!("look")));
+        user.ts = Some("2026-12-01T09:30:00".into());
+        for rejected in [false, true] {
+            let provider = provider_messages_with_images(&[user.clone()], 0, rejected, "notice");
+            assert!(provider.iter().all(|m| m.ts.is_none()), "rejected={rejected}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2392,6 +2439,7 @@ mod loop_tests {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         }
     }
 

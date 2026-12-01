@@ -64,6 +64,7 @@ fn long_single_turn(rounds: usize) -> Vec<ChatMessage> {
             reasoning_content: None,
             reasoning: None,
             reasoning_details: None,
+            ts: None,
         });
     }
     out
