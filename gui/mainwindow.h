@@ -47,6 +47,25 @@ public:
     explicit MainWindow(QWidget* parent = nullptr);
     void closeEvent(QCloseEvent* event) override;
 
+#ifdef PENGY_UNIT_TEST
+    // Test seams for the tab status dots. The dots are private state inside a
+    // QTabBar, and the real path to them (a worker reporting a turn) needs an
+    // endpoint -- so the tests drive the same three flags the dot is drawn
+    // from, and read the pixmap the tab is actually showing.
+    QTabWidget* testTabWidget() const { return m_tabWidget; }
+    int testTabCount() const { return m_tabWidget->count(); }
+    QPixmap testTabDot(int index) const;
+    void testSetTabState(int index, bool thinking, bool toolRunning);
+    /// Add a real second tab. createNewChat() deliberately reuses an empty
+    /// "New Chat" tab, so it cannot be used to grow the tab count.
+    void testAddTab(const QString& title = QStringLiteral("Test Chat"));
+    /// Change the dot style the way Settings does: through the sidebar, then
+    /// redraw. Proves the tabs follow the sidebar rather than a private copy.
+    void testSetDotStyle(const QString& style);
+    QString testTabText(int index) const { return m_tabWidget->tabText(index); }
+    QString testTabTooltip(int index) const { return m_tabWidget->tabToolTip(index); }
+#endif
+
 protected:
     // Window-wide drop target.  Qt hands a drag to the deepest widget that
     // accepts it, so the composer keeps priority and these are the fallback for
@@ -94,6 +113,16 @@ private:
     void saveOpenTabs();
     void saveWindowGeometry();
     void updateTabTitle(TabSession* session);
+    // Each tab's own status dot. See the block above tabStatusColor().
+    QColor tabStatusColor(TabSession* session) const;
+    QString tabStatusTooltip(TabSession* session) const;
+    void refreshTabDot(TabSession* session);
+    void refreshAllTabDots();
+#ifdef PENGY_UNIT_TEST
+    // The session behind a tab index. Private because it hands out a raw
+    // TabSession, and only the test seams above have any business with one.
+    TabSession* testSessionForTab(int index) const;
+#endif
     void loadIntoNewTab(const QString& chatId);
 
     // ── Message helpers ───────────────────────────────────────────

@@ -332,4 +332,48 @@ if(PENGY_BUILD_TESTS)
     )
   endif()
   add_test(NAME pengy_window_geometry_test COMMAND pengy_window_geometry_test)
+
+  # Each tab's own status dot. Same shape as the geometry test: the real window
+  # against the real core in a throw-away config dir, because the unit under test
+  # is the wiring between a tab's state and its indicator, not a helper.
+  add_executable(pengy_tab_status_dots_test
+    tests/test_tab_status_dots.cpp
+    mainwindow.cpp toolconfirmdialog.cpp chathistory.cpp chatview.cpp
+    chatinput.cpp chatworker.cpp settingsdialog.cpp tasksdialog.cpp
+    editchatdialog.cpp bulkrename.cpp chattitle_ffi.cpp chatsearch_ffi.cpp
+    resources.qrc
+  )
+  target_compile_definitions(pengy_tab_status_dots_test PRIVATE PENGY_UNIT_TEST)
+  target_include_directories(pengy_tab_status_dots_test PRIVATE ${CMAKE_SOURCE_DIR})
+  if(PENGY_RUST_STATIC)
+    if(WIN32)
+      target_link_libraries(pengy_tab_status_dots_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        ws2_32 userenv ntdll bcrypt advapi32
+      )
+    elseif(APPLE)
+      target_link_libraries(pengy_tab_status_dots_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        "${OPENSSL_ROOT_DIR}/lib/libssl.dylib"
+        "${OPENSSL_ROOT_DIR}/lib/libcrypto.dylib"
+        "-framework Security" "-framework CoreFoundation" "-framework SystemConfiguration"
+        pthread dl
+      )
+    else()
+      target_link_libraries(pengy_tab_status_dots_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        OpenSSL::SSL OpenSSL::Crypto
+        pthread dl m
+      )
+    endif()
+  else()
+    target_link_libraries(pengy_tab_status_dots_test PRIVATE
+      Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+      ${PENGY_CORE_LIB}
+    )
+  endif()
+  add_test(NAME pengy_tab_status_dots_test COMMAND pengy_tab_status_dots_test)
 endif()

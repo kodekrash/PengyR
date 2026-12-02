@@ -18,6 +18,7 @@
 #include "chattitle.h"
 #include "themehelper.h"
 #include "iconhelper.h"
+#include "statusdot.h"
 #include <QTabBar>
 #include <QToolButton>
 #include "pengy_ffi.h"
@@ -312,7 +313,13 @@ void MainWindow::applyTheme() {
     qApp->setFont(scaledSystemFont(m_runtimeUiScale));
     qApp->setStyleSheet(appStyleSheet(theme, themeScale));
     if (m_chatInput) m_chatInput->applyTheme(theme, themeScale);
-    if (m_chatHistory) m_chatHistory->applyTheme(theme, themeScale);
+    if (m_chatHistory) {
+        m_chatHistory->applyTheme(theme, themeScale);
+        // The sidebar dot's diameter and colors come from the scale and the
+        // theme, so every tab dot is redrawn from the same values here rather
+        // than left at the previous theme's colors.
+        refreshAllTabDots();
+    }
     if (m_redactBtn) {
         m_redactBtn->setFixedHeight(scaledSize(32, themeScale));
         applyPengyIcon(m_redactBtn, "delete", theme, 16, "muted", "danger");
@@ -463,6 +470,11 @@ TabSession* MainWindow::addTab(const QJsonObject& chat, bool switchTo) {
     QString title = chat["title"].toString("New Chat").left(30);
     int idx = m_tabWidget->addTab(chatView, title);
     installTabCloseButton(idx);
+    // The dot starts from the tab's real state, which for a freshly opened chat
+    // is idle -- but this goes through the same path as every later change, so
+    // a tab restored mid-turn (a queued turn from a previous session) cannot
+    // come back with a dot that says otherwise.
+    refreshTabDot(&m_openTabs[chatId]);
 
     if (switchTo)
         m_tabWidget->setCurrentIndex(idx);
@@ -572,16 +584,103 @@ void MainWindow::saveWindowGeometry() {
 }
 
 void MainWindow::updateTabTitle(TabSession* session) {
-    QString base = session->chat["title"].toString("New Chat").left(30);
-    QString prefix = session->thinking ? "● " : "";
+    const QString base = session->chat["title"].toString("New Chat").left(30);
 
     for (int i = 0; i < m_tabWidget->count(); ++i) {
         if (m_tabWidget->widget(i) == session->chatView) {
-            m_tabWidget->setTabText(i, prefix + base);
+            m_tabWidget->setTabText(i, base);
             return;
         }
     }
 }
+
+// ── Tab status indicators ─────────────────────────────────────────
+//
+// Each tab carries a dot colored from its own live state, so the status of a
+// chat that is not on screen is visible without switching to it -- the sidebar
+// dot can only ever describe the active tab. The color comes from the sidebar's
+// own state (ChatHistoryWidget::statusColor()) rather than being recomputed
+// here, so the two cannot drift apart.
+
+QColor MainWindow::tabStatusColor(TabSession* session) const {
+    if (!session) return QColor(m_chatHistory->statusColor());
+    const Theme theme = makeTheme(m_config["theme_mode"].toString("system"),
+                                  m_config["theme_accent"].toString("default"));
+    // The same three states the sidebar dot shows, in the same colors: a tool
+    // running (orange), a turn in flight (red -- the sidebar blinks it, a 16px
+    // tab dot holds it steady), and idle (green).
+    if (session->toolRunning) return QColor(theme["running"]);
+    if (session->thinking)    return QColor(theme["danger"]);
+    return QColor(theme["success_soft"]);
+}
+
+void MainWindow::refreshTabDot(TabSession* session) {
+    if (!session) return;
+    for (int i = 0; i < m_tabWidget->count(); ++i) {
+        if (m_tabWidget->widget(i) != session->chatView) continue;
+        const int diameter = scaledSize(13, m_runtimeUiScale);
+        const qreal dpr = PengyStatusDot::devicePixelRatioFor(m_tabWidget);
+        m_tabWidget->tabBar()->setTabIcon(i, QIcon(PengyStatusDot::render(
+            diameter, dpr, tabStatusColor(session),
+            m_chatHistory->statusDotStyle(), m_chatHistory->themeMode())));
+        // The dot is 13px of color; the tooltip is where the same state gets to
+        // say what it is, in words.
+        m_tabWidget->setTabToolTip(i, QString("%1 — %2")
+            .arg(session->chat["title"].toString("New Chat"), tabStatusTooltip(session)));
+        return;
+    }
+}
+
+QString MainWindow::tabStatusTooltip(TabSession* session) const {
+    if (!session) return QStringLiteral("Idle");
+    if (session->toolRunning) return QStringLiteral("Running Tool…");
+    if (session->thinking)    return QStringLiteral("Thinking…");
+    return QStringLiteral("Idle");
+}
+
+void MainWindow::refreshAllTabDots() {
+    for (auto it = m_openTabs.begin(); it != m_openTabs.end(); ++it)
+        refreshTabDot(&it.value());
+}
+
+#ifdef PENGY_UNIT_TEST
+TabSession* MainWindow::testSessionForTab(int index) const {
+    QWidget* w = m_tabWidget->widget(index);
+    for (auto it = m_openTabs.constBegin(); it != m_openTabs.constEnd(); ++it)
+        if (it->chatView == w) return const_cast<TabSession*>(&it.value());
+    return nullptr;
+}
+
+QPixmap MainWindow::testTabDot(int index) const {
+    if (index < 0 || index >= m_tabWidget->count()) return {};
+    return m_tabWidget->tabBar()->tabIcon(index).pixmap(scaledSize(13, m_runtimeUiScale));
+}
+
+void MainWindow::testAddTab(const QString& title) {
+    // A synthetic chat with its own id: addTab() is the real path a restored or
+    // newly opened chat takes, so the dot is drawn by production code.
+    static int n = 0;
+    QJsonObject chat;
+    chat["id"] = QString("test-tab-%1").arg(++n);
+    chat["title"] = title;
+    chat["messages"] = QJsonArray();
+    addTab(chat, false);
+}
+
+void MainWindow::testSetDotStyle(const QString& style) {
+    m_config["status_dot_style"] = style;
+    m_chatHistory->setStatusDotStyle(style);
+    refreshAllTabDots();
+}
+
+void MainWindow::testSetTabState(int index, bool thinking, bool toolRunning) {
+    TabSession* session = testSessionForTab(index);
+    if (!session) return;
+    session->thinking = thinking;
+    session->toolRunning = toolRunning;
+    refreshTabDot(session);
+}
+#endif
 
 void MainWindow::loadIntoNewTab(const QString& chatId) {
     // If there's a single empty "New Chat" tab, replace it
@@ -951,6 +1050,7 @@ void MainWindow::startTurn(TabSession* session, const QString& text, const QStri
     // releases it) and the composer has to say that Enter now queues.
     session->queue.setHeld(false);
     updateTabTitle(session);
+    refreshTabDot(session);
     updateQuickSettingsFor(session);
     if (session == tabForChat(m_activeChatId)) m_stopBtn->show();
     refreshQueueUi(session);
@@ -1183,6 +1283,7 @@ void MainWindow::onWorkerEvent(const QString& eventJson) {
         session->thinking = true;
         session->toolRunning = true;
         updateTabTitle(session);
+        refreshTabDot(session);
         // Refresh the status dot *before* unblocking the worker below —
         // setToolRunning() forces an immediate repaint so the orange state
         // is actually visible for auto-approved tools.
@@ -1220,6 +1321,7 @@ void MainWindow::onWorkerEvent(const QString& eventJson) {
         session->toolRunning = false;
         session->thinking = true;
         updateTabTitle(session);
+        refreshTabDot(session);
         if (session == tabForChat(m_activeChatId))
             updateQuickSettingsFor(session);
         session->chatView->appendMessage("tool_result", event);
@@ -1318,6 +1420,7 @@ void MainWindow::handleTurnError(TabSession* session, const QJsonObject& event) 
     session->thinking = false;
     session->toolRunning = false;
     updateTabTitle(session);
+    refreshTabDot(session);
 
     if (session == tabForChat(m_activeChatId)) {
         m_stopBtn->hide();
@@ -1367,6 +1470,7 @@ void MainWindow::onWorkerError(const QString& msg) {
     session->thinking = false;
     session->toolRunning = false;
     updateTabTitle(session);
+    refreshTabDot(session);
 
     if (session == tabForChat(m_activeChatId)) {
         m_stopBtn->hide();
@@ -1407,6 +1511,7 @@ void MainWindow::onWorkerFinished() {
     session->thinking = false;
     session->toolRunning = false;
     updateTabTitle(session);
+    refreshTabDot(session);
 
     if (session == tabForChat(m_activeChatId)) {
         m_stopBtn->hide();
@@ -1478,6 +1583,7 @@ void MainWindow::stopWorker() {
     session->thinking = false;
     session->toolRunning = false;
     updateTabTitle(session);
+    refreshTabDot(session);
     updateQuickSettingsFor(session);
 
     // Stop means stop: the queue is parked, not spent, so the next thing that runs

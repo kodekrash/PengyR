@@ -640,7 +640,7 @@ QString ChatView::buildHtml() {
                 rendered = "<a name='pengy-hit'></a>" + rendered;
             m_htmlCache[i] = rendered.isNull() ? QLatin1String("") : rendered;
         }
-        html += turnCloseBefore(i) + m_htmlCache[i];
+        html += m_htmlCache[i];
     }
     if (turnOpen) html += "</div>\n";
     html += "</body></html>";
