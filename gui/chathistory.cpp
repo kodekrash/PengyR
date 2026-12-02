@@ -5,6 +5,7 @@
 #include <cmath>
 #include "themehelper.h"
 #include "iconhelper.h"
+#include "statusdot.h"
 #include "chatsearch.h"
 #include <QApplication>
 #include <QScreen>
@@ -45,6 +46,8 @@ QString highlightSpans(const QString& text, QList<QPair<int, int>> spans) {
     }
     return out + text.mid(pos).toHtmlEscaped();
 }
+
+
 
 }  // namespace
 
@@ -567,12 +570,9 @@ void ChatHistoryWidget::blinkDot() {
 void ChatHistoryWidget::refreshStatusDot() {
     if (!m_statusDot) return;
     const int diameter = scaledSize(13, m_scale);
-    // Prefer the widget's own DPR; fall back to the primary screen so the
-    // first render (before the widget has a parent, during setupUi) is still
-    // drawn at the real display density instead of 1x.
     const qreal dpr = PengyStatusDot::devicePixelRatioFor(this);
     m_statusDot->setPixmap(PengyStatusDot::render(diameter, dpr, QColor(m_statusColor),
-                                                 m_statusDotStyle, m_theme["mode"]));
+                                                   m_statusDotStyle, m_theme["mode"]));
 }
 
 void ChatHistoryWidget::setStatusDotColor(const QString& color) {

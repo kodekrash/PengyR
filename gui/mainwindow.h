@@ -1,5 +1,7 @@
 #pragma once
 #include <QMainWindow>
+#include <QColor>
+#include <QPixmap>
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QTimer>
@@ -32,10 +34,7 @@ struct TabSession {
     ChatView*   chatView = nullptr;
     ChatWorker* worker   = nullptr;
     QThread*    workerThread = nullptr;
-    /// This tab's own composer. One per tab, not one for the window: a draft is
-    /// part of the tab's context, so switching tabs must not carry a half-typed
-    /// prompt across, and a background tab must be able to hold one.
-    /// Owned by the composer stack; null only before setupUi() has run.
+    /// This tab's own draft composer, owned by m_composerStack.
     ChatInputWidget* chatInput = nullptr;
     bool        toolsApprovedForSession = false; // Memory-only; never saved to chat/config.
     bool        thinking      = false;
@@ -54,36 +53,25 @@ public:
     void closeEvent(QCloseEvent* event) override;
 
 #ifdef PENGY_UNIT_TEST
-    // Test seams for the tab status dots. The dots are private state inside a
-    // QTabBar, and the real path to them (a worker reporting a turn) needs an
-    // endpoint -- so the tests drive the same three flags the dot is drawn
-    // from, and read the pixmap the tab is actually showing.
+    // Test seams for the fork's own tests. Upstream has none of these; they live
+    // here rather than in the tests so the tests can read state the window keeps
+    // private. See gui/tests/test_fork_identity.cpp and the two window tests.
     QTabWidget* testTabWidget() const { return m_tabWidget; }
     int testTabCount() const { return m_tabWidget->count(); }
     QPixmap testTabDot(int index) const;
-    /// The composer belonging to a tab index, and the one currently on screen.
-    ChatInputWidget* testComposerForTab(int index);
-    ChatInputWidget* testVisibleComposer() const;
-    /// Type into a tab's composer / read it back, without needing the tab to be
-    /// active -- which is the whole point: a background tab keeps its draft.
-    void testSetComposerText(int index, const QString& text);
-    QString testComposerText(int index);
-    void testCloseTab(int index);
-    /// The pixmap the tab bar actually asks for on the *selected* tab. A QIcon
-    /// built from a single pixmap gets Qt-generated variants, and the tab bar
-    /// requests the Selected mode -- so reading only Normal/Off would pass while
-    /// the dot on screen was tinted with the palette's highlight color.
     QPixmap testTabDotSelected(int index) const;
     void testSetTabState(int index, bool thinking, bool toolRunning);
-    /// Add a real second tab. createNewChat() deliberately reuses an empty
-    /// "New Chat" tab, so it cannot be used to grow the tab count.
     void testAddTab(const QString& title = QStringLiteral("Test Chat"));
-    /// Change the dot style the way Settings does: through the sidebar, then
-    /// redraw. Proves the tabs follow the sidebar rather than a private copy.
     void testSetDotStyle(const QString& style);
     QString testTabText(int index) const { return m_tabWidget->tabText(index); }
     QString testTabTooltip(int index) const { return m_tabWidget->tabToolTip(index); }
+    ChatInputWidget* testComposerForTab(int index);
+    ChatInputWidget* testVisibleComposer() const;
+    void testSetComposerText(int index, const QString& text);
+    QString testComposerText(int index);
+    void testCloseTab(int index);
 #endif
+
 
 protected:
     // Window-wide drop target.  Qt hands a drag to the deepest widget that
@@ -129,27 +117,22 @@ private:
     void installTabCloseButton(int index);
     void onTabChanged(int index);
     TabSession* tabForChat(const QString& chatId);
-    // ── Per-tab composer ──────────────────────────────────────────
-    // The composer belongs to the tab, not the window: each tab holds its own
-    // draft, attachments and drop target. The stack is what makes one visible.
-    ChatInputWidget* composerFor(TabSession* session);
+    ChatInputWidget* composerFor(TabSession* session) const;
+#ifdef PENGY_UNIT_TEST
+    // The session behind a tab index: hands out a raw TabSession, so it is
+    // private and only the seams above use it.
+    TabSession* testSessionForTab(int index) const;
+#endif
+    ChatInputWidget* activeComposer() const;
     void buildComposerFor(TabSession* session);
     void destroyComposerFor(TabSession* session);
-    ChatInputWidget* activeComposer() const;
-    TabSession* sessionForTabIndex(int index);
     void saveOpenTabs();
     void saveWindowGeometry();
     void updateTabTitle(TabSession* session);
-    // Each tab's own status dot. See the block above tabStatusColor().
     QColor tabStatusColor(TabSession* session) const;
     QString tabStatusTooltip(TabSession* session) const;
     void refreshTabDot(TabSession* session);
     void refreshAllTabDots();
-#ifdef PENGY_UNIT_TEST
-    // The session behind a tab index. Private because it hands out a raw
-    // TabSession, and only the test seams above have any business with one.
-    TabSession* testSessionForTab(int index) const;
-#endif
     void loadIntoNewTab(const QString& chatId);
 
     // ── Message helpers ───────────────────────────────────────────
@@ -190,13 +173,8 @@ private:
 
     ChatHistoryWidget* m_chatHistory;
     QTabWidget*        m_tabWidget;
-    /// One ChatInputWidget per open tab, stacked in the input row. The visible
-    /// page is the active tab's composer. The stack owns the widgets; a
-    /// TabSession points at its own.
     QStackedWidget*    m_composerStack;
-    /// The blank composer shown before any tab exists. Never used for input;
-    /// it exists so the input row has something in it during construction.
-    ChatInputWidget*   m_chatInput;
+    ChatInputWidget*   m_chatInput; // placeholder/current composer compatibility pointer
     QPushButton*       m_stopBtn;
     QPushButton*       m_redactBtn;
 

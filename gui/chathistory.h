@@ -45,17 +45,6 @@ public:
     void setThinking(bool thinking);
     void setToolRunning(bool running);
     void setRetrying(const QString& text);
-    /// The color the status dot is currently drawn in -- the theme's danger /
-    /// running / muted / success_soft for this tab's live state. A tab's own
-    /// indicator is drawn from the same state, so it cannot drift from the
-    /// sidebar's. Blink-off (thinking) is the transparent phase and is
-    /// deliberately not "the color": a blink is a phase, not a status.
-    QString statusColor() const { return m_statusColor; }
-    /// The theme mode the last applyTheme() resolved to ("dark" / "light"),
-    /// so a caller drawing its own dot can match the gel bead's tuning.
-    QString themeMode() const { return m_themeMode; }
-    /// The configured dot style ("circle" / "gel"), so a caller drawing its
-    /// own dot draws the same shape the sidebar does.
     QString statusDotStyle() const { return m_statusDotStyle; }
 
     // Ctrl+K: put the cursor in the search box.
