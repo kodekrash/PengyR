@@ -103,7 +103,7 @@ PengyR/
 │   └── tests/                  # Standalone Qt test binaries (ctest)
 ├── tests/                      # Rust integration tests (chat search, title FFI, storage, …)
 ├── appimage/
-│   ├── build.sh                # Bundles PengyR-kodekrash-x86_64.AppImage
+│   ├── build.sh                # Bundles PengyR-kodekrash-v<base>-<stamp>-x86_64.AppImage
 │   ├── pengy.desktop           # Linux desktop entry
 │   └── pengy.png               # App icon (256×256)
 └── install.sh                  # Install CLI + Web to ~/.local/bin/
@@ -677,7 +677,7 @@ Tool execution runs on the tokio runtime via `tokio::task::spawn_blocking` for C
 ```bash
 ./build_linux.sh
 cd appimage && ./build.sh
-# → PengyR-kodekrash-x86_64.AppImage  (~41 MB, fully portable)
+# → PengyR-kodekrash-v1.16.4-20261202-1155-x86_64.AppImage  (~88 MB, fully portable)
 ```
 
 The AppImage bundles:

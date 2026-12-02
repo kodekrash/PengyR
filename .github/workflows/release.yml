@@ -97,7 +97,7 @@ jobs:
         with:
           files: |
             pengy_*.deb
-            PengyR-x86_64.AppImage
+            PengyR-kodekrash-v*-x86_64.AppImage
           fail_on_unmatched_files: false
 
       - name: Upload test build
@@ -107,7 +107,7 @@ jobs:
           name: PengyR-Linux-${{ github.sha }}
           path: |
             pengy_*.deb
-            PengyR-x86_64.AppImage
+            PengyR-kodekrash-v*-x86_64.AppImage
           retention-days: 7
 
   macos:

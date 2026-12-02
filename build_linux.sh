@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build PengyR for Linux
-# Output: PengyR-kodekrash-x86_64.AppImage (portable) or gui/build/pengy-kodekrash (native)
+# Output: PengyR-kodekrash-v<base>-<stamp>-x86_64.AppImage (portable)
+#         or gui/build/pengy-kodekrash (native)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"

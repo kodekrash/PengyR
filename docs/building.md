@@ -36,7 +36,9 @@ sudo apt install qt6-wayland   # provides libqwayland.so
 
 ./build_linux.sh
 cd appimage && ./build.sh
-# → PengyR-x86_64.AppImage
+# → PengyR-kodekrash-v<base>-<stamp>-x86_64.AppImage
+#   e.g. PengyR-kodekrash-v1.16.4-20261202-1155-x86_64.AppImage
+#   <base> is upstream's release from Cargo.toml; <stamp> is the local build time.
 ```
 
 ### .deb package
