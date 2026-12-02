@@ -93,6 +93,17 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     m_themeAccent->setToolTip("Highlight color for buttons, links, and selection highlights.");
     uiForm->addRow(labelWithTip("Accent color:", "Highlight color for buttons, links, and selection highlights."), m_themeAccent);
 
+    // Status dot style: how the sidebar indicator is drawn. Lives in Settings
+    // rather than as a constant so the shape is a preference, not a hardcode.
+    m_statusDotStyle = new WidePopupComboBox;
+    m_statusDotStyle->addItem("Flat circle", "circle");
+    m_statusDotStyle->addItem("Gel bead", "gel");
+    QString sd = config["status_dot_style"].toString("circle");
+    for (int i = 0; i < m_statusDotStyle->count(); ++i)
+        if (m_statusDotStyle->itemData(i).toString() == sd) m_statusDotStyle->setCurrentIndex(i);
+    m_statusDotStyle->setToolTip("How the sidebar status indicator is drawn. Applies immediately.");
+    uiForm->addRow(labelWithTip("Status dot:", "How the sidebar status indicator is drawn. Applies immediately."), m_statusDotStyle);
+
     // Chat role labels are derived at render time from these two; nothing is written
     // into chat files, so existing chats change label with no migration.
     // Prefilled with the string that ships as the default -- the value used when the
@@ -451,6 +462,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
         m_config["ui_scale"] = m_uiScale->currentData().toInt();
         m_config["theme_mode"] = m_themeMode->currentData().toString();
         m_config["theme_accent"] = m_themeAccent->currentData().toString();
+        m_config["status_dot_style"] = m_statusDotStyle->currentData().toString();
         m_config["user_label"] = chatLabelToStore(m_userLabel->text(), chatDefaultUserLabel());
         m_config["assistant_label"] = chatLabelToStore(m_assistantLabel->text(), chatDefaultAssistantLabel());
         m_config["show_node_in_label"] = m_showNodeLabel->isChecked();

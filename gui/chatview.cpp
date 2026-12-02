@@ -623,7 +623,15 @@ QString ChatView::buildHtml() {
     while (m_htmlCache.size() > m_messages.size()) m_htmlCache.removeLast();
 
     QString html = QString("<html><head><style>%1</style></head><body>").arg(m_cachedCss);
+    bool turnOpen = false;
     for (int i = 0; i < m_messages.size(); ++i) {
+        if (m_messages[i].toObject().value("role").toString() == "user") {
+            // An exchange starts at the user message and contains its replies and tools.
+            // A transcript can be empty or have leading messages outside any exchange.
+            html += turnOpen ? "</div><hr class='turn-rule'><div class='turn'>"
+                             : "<div class='turn turn-first'>";
+            turnOpen = true;
+        }
         if (m_htmlCache[i].isNull()) {
             QString rendered = renderMessage(m_messages[i].toObject(), i);
             // renderMessage may legitimately produce nothing (e.g. an empty
@@ -634,11 +642,8 @@ QString ChatView::buildHtml() {
         }
         html += turnCloseBefore(i) + m_htmlCache[i];
     }
-    // The last turn is still open; close it so the wrapper never leaks into the
-    // document tail. `turnCloseBefore` closes the previous turn at the start of
-    // the next one, so exactly one wrapper is open at any point -- which is what
-    // makes everything between two user messages read as a single exchange.
-    html += "</div>\n</body></html>";
+    if (turnOpen) html += "</div>\n";
+    html += "</body></html>";
     return html;
 }
 
@@ -657,7 +662,7 @@ QString ChatView::renderMessage(const QJsonObject& msg, int idx) const {
                 gallery += "<span class='attachment-unavailable'>Attachment unavailable</span>";
             }
         }
-        return turnOpen(idx) + roleHeader("role-user", m_userLabel, msg["ts"].toString())
+        return roleHeader("role-user", m_userLabel, msg["ts"].toString())
              + QString("<div class='attachment-gallery'>%1</div><p style='margin:2px 0 10px 0;white-space:pre-wrap;'>%2</p>")
                    .arg(gallery, m_hitMarks.contains(idx)
                        ? markSearchTerms(escapeHtml(msg["content"].toString()), m_hitMarks.value(idx))
@@ -717,32 +722,6 @@ QString ChatView::formatTimestamp(const QString& ts) const {
     return (parsed.date() == now.date())
         ? parsed.toString(QStringLiteral("HH:mm"))
         : parsed.toString(QStringLiteral("MMM d HH:mm"));
-}
-
-/// Open the turn wrapper that gives each exchange a visible boundary.
-///
-/// A turn runs from a user message until the next one, so the wrapper opens on
-/// the user message only: the assistant reply, its reasoning and its tool cards
-/// all sit inside the same turn, which is what makes an exchange read as one
-/// unit rather than as a run of unrelated blocks. The first message in the
-/// document drops the top border, which would otherwise be a stray rule under
-/// the top margin.
-QString ChatView::turnOpen(int idx) const {
-    return (idx == 0) ? QStringLiteral("<div class='turn turn-first'>")
-                      : QStringLiteral("<div class='turn'>");
-}
-
-/// Close the previous turn when a new one begins, and draw the rule between
-/// them.
-///
-/// Done here rather than at the end of each message because only the *next* user
-/// message knows the turn is over: the assistant reply, its tool cards and any
-/// notice in between all belong to the turn that the user message opened.
-QString ChatView::turnCloseBefore(int idx) const {
-    if (idx <= 0) return QString();
-    return (m_messages[idx].toObject().value("role").toString() == "user")
-        ? QStringLiteral("</div><hr class='turn-rule'>")
-        : QString();
 }
 
 QString ChatView::renderReasoningBlock(const QString& reasoning, int idx) const {

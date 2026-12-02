@@ -189,6 +189,7 @@ void MainWindow::setupUi() {
     // Left sidebar
     auto* leftSplitter = new QSplitter(Qt::Vertical);
     m_chatHistory = new ChatHistoryWidget;
+    m_chatHistory->setStatusDotStyle(m_config["status_dot_style"].toString("circle"));
     connect(m_chatHistory, &ChatHistoryWidget::chatSelected, this, &MainWindow::loadChat);
     connect(m_chatHistory, &ChatHistoryWidget::newChatRequested, this, &MainWindow::createNewChat);
     connect(m_chatHistory, &ChatHistoryWidget::settingsRequested, this, &MainWindow::openSettings);
@@ -774,6 +775,8 @@ void MainWindow::openSettings() {
         m_config = dlg.config();
         QByteArray json = QJsonDocument(m_config).toJson(QJsonDocument::Compact);
         pengy_config_save(json.constData());
+        if (m_chatHistory)
+            m_chatHistory->setStatusDotStyle(m_config["status_dot_style"].toString("circle"));
         applyTheme();
         updateLlmClient();
         loadChatList();
@@ -1735,7 +1738,9 @@ void MainWindow::updateQuickSettingsFor(TabSession* session) {
 // ── Clean shutdown ────────────────────────────────────────────────
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    saveWindowGeometry();
+    // Save the geometry and open tabs together in one settings write.
+    m_config[QLatin1String(kWindowGeometryKey)] =
+        QString::fromLatin1(saveGeometry().toBase64());
     saveOpenTabs();
     for (auto& session : m_openTabs) {
         if (!session.chat.isEmpty()) {

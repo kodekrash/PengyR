@@ -85,7 +85,7 @@ The GUI sidebar’s **Effort** dropdown overrides `reasoning_effort` for that ch
 
 ### Turn timestamps and turn separation (GUI)
 
-Each user and assistant message carries a `ts` field in the chat file — local wall-clock time, `YYYY-MM-DDTHH:MM:SS`, the same format as the chat's own `created_at`. The desktop transcript draws it at the right end of the role label's line, and draws a rule between one exchange and the next so a long conversation reads as a series of turns rather than one wall of text.
+New user and assistant messages created in the desktop GUI carry an optional `ts` field in the chat file — local wall-clock time, `YYYY-MM-DDTHH:MM:SS`, the same format as the chat's own `created_at`. The desktop transcript draws it at the right end of the role label's line, and draws a rule between one exchange and the next so a long conversation reads as a series of turns rather than one wall of text.
 
 Three properties are worth knowing:
 
@@ -93,4 +93,4 @@ Three properties are worth knowing:
 - **Older chats are untouched.** The field is optional; a message without it renders the label alone, with no timestamp element. Nothing is backfilled or migrated, so an existing chat keeps its messages and simply shows no times.
 - **The date appears only when it is not today** — `09:30` within the current day, `Nov 15 14:02` otherwise. Within one sitting the clock time is what matters; a column of repeated dates is noise.
 
-Written by the desktop GUI only. The CLI and web frontends ignore the field, and their messages are saved without it.
+Written by the desktop GUI only. The CLI and web frontends preserve timestamps on existing messages, but do not display them or timestamp new messages.

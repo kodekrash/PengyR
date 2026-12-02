@@ -154,6 +154,24 @@ int main(int argc, char** argv) {
         requireEqual(v.testBuildHtml(), v.testBuildHtmlCold(), "cached == cold (timestamps)");
     }
 
+    // Empty and assistant-first transcripts must not emit unmatched wrappers
+    // or draw a separator before the first user-led exchange.
+    {
+        ChatView v;
+        requireNotContains(v.testBuildHtml(), "</div>", "empty transcript has no closing div");
+        v.appendMessageText("assistant", "earlier reply");
+        const QString assistantOnly = v.testBuildHtml();
+        requireNotContains(assistantOnly, "<div class='turn", "assistant alone opens no turn");
+        requireEqual(QString::number(assistantOnly.count("<div")),
+                     QString::number(assistantOnly.count("</div>")), "assistant-only divs balance");
+        v.appendMessageText("user", "first question");
+        const QString html = v.testBuildHtml();
+        requireContains(html, "<div class='turn turn-first'>", "first user opens first turn");
+        requireNotContains(html, "<hr class='turn-rule'>", "no rule before first turn");
+        requireEqual(QString::number(html.count("<div")),
+                     QString::number(html.count("</div>")), "assistant-first divs balance");
+    }
+
     // Turn separation: each user message opens a wrapper, and everything the
     // reply consists of stays inside it, so an exchange reads as one unit.
     {
