@@ -204,6 +204,32 @@ private slots:
         QVERIFY2(isColorNear(dominantColor(w.testTabDot(idx)), kRunning), "still the running color");
     }
 
+    /// The dot must not be tinted by Qt's icon modes. QTabBar draws the active
+    /// tab's icon in the Selected mode, and a QIcon made from one pixmap gets a
+    /// generated Selected variant that is recolored with the palette's highlight
+    /// -- which turned the green idle dot blue on exactly the tab the user was
+    /// looking at. The dot's color *is* the feature, so every mode has to agree.
+    void dotIsNotTintedByTheIconMode() {
+        MainWindow w;
+        w.show();
+        w.testAddTab();
+        const int idx = w.testTabCount() - 1;
+        w.testSetTabState(idx, false, false);   // idle: the case that went blue
+        w.testTabWidget()->setCurrentIndex(idx);
+
+        const QPixmap normal = w.testTabDot(idx);
+        const QPixmap selected = w.testTabDotSelected(idx);
+        QVERIFY2(inkPixels(selected) > 90, "the selected-mode dot is drawn");
+        QVERIFY2(isColorNear(dominantColor(selected), kIdle),
+                 "the selected tab's dot is still idle green, not the highlight color");
+        QCOMPARE(selected.toImage(), normal.toImage());
+
+        // And the same for a running tab, so this is not a coincidence of green.
+        w.testSetTabState(idx, true, true);
+        QVERIFY2(isColorNear(dominantColor(w.testTabDotSelected(idx)), kRunning),
+                 "the selected tab's dot is still running orange");
+    }
+
     /// Switching tabs does not change any dot: the indicator describes the
     /// chat, not the selection.
     void switchingTabsLeavesDotsAlone() {

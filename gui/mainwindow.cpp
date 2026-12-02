@@ -620,7 +620,7 @@ void MainWindow::refreshTabDot(TabSession* session) {
         if (m_tabWidget->widget(i) != session->chatView) continue;
         const int diameter = scaledSize(13, m_runtimeUiScale);
         const qreal dpr = PengyStatusDot::devicePixelRatioFor(m_tabWidget);
-        m_tabWidget->tabBar()->setTabIcon(i, QIcon(PengyStatusDot::render(
+        m_tabWidget->tabBar()->setTabIcon(i, PengyStatusDot::fixedIcon(PengyStatusDot::render(
             diameter, dpr, tabStatusColor(session),
             m_chatHistory->statusDotStyle(), m_chatHistory->themeMode())));
         // The dot is 13px of color; the tooltip is where the same state gets to
@@ -654,6 +654,12 @@ TabSession* MainWindow::testSessionForTab(int index) const {
 QPixmap MainWindow::testTabDot(int index) const {
     if (index < 0 || index >= m_tabWidget->count()) return {};
     return m_tabWidget->tabBar()->tabIcon(index).pixmap(scaledSize(13, m_runtimeUiScale));
+}
+
+QPixmap MainWindow::testTabDotSelected(int index) const {
+    if (index < 0 || index >= m_tabWidget->count()) return {};
+    return m_tabWidget->tabBar()->tabIcon(index).pixmap(
+        scaledSize(13, m_runtimeUiScale), QIcon::Selected, QIcon::Off);
 }
 
 void MainWindow::testAddTab(const QString& title) {

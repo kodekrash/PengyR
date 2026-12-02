@@ -11,6 +11,7 @@
 
 #include <QColor>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
@@ -145,6 +146,22 @@ inline QPixmap render(int diameter, qreal dpr, const QColor& color,
         pm.setDevicePixelRatio(dpr);
     }
     return pm;
+}
+
+// A QIcon whose pixmap is used verbatim in every mode and state.
+//
+// This is not belt-and-braces. A QIcon built from a single pixmap gets Qt-
+// generated variants, and QTabBar asks for the *selected* and *disabled* modes:
+// the active tab's dot came back tinted with the palette's highlight blue, and
+// the inactive ones washed out -- so a green "idle" dot rendered blue on the tab
+// you were looking at. The dot's color is the whole point of the feature, so it
+// is pinned for all eight combinations.
+inline QIcon fixedIcon(const QPixmap& pm) {
+    QIcon icon;
+    for (QIcon::Mode mode : {QIcon::Normal, QIcon::Disabled, QIcon::Active, QIcon::Selected})
+        for (QIcon::State state : {QIcon::Off, QIcon::On})
+            icon.addPixmap(pm, mode, state);
+    return icon;
 }
 
 // The display density to draw at. `widget` may be null or unparented (the tab

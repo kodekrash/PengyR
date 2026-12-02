@@ -55,6 +55,11 @@ public:
     QTabWidget* testTabWidget() const { return m_tabWidget; }
     int testTabCount() const { return m_tabWidget->count(); }
     QPixmap testTabDot(int index) const;
+    /// The pixmap the tab bar actually asks for on the *selected* tab. A QIcon
+    /// built from a single pixmap gets Qt-generated variants, and the tab bar
+    /// requests the Selected mode -- so reading only Normal/Off would pass while
+    /// the dot on screen was tinted with the palette's highlight color.
+    QPixmap testTabDotSelected(int index) const;
     void testSetTabState(int index, bool thinking, bool toolRunning);
     /// Add a real second tab. createNewChat() deliberately reuses an empty
     /// "New Chat" tab, so it cannot be used to grow the tab count.
