@@ -19,6 +19,7 @@
 #include "themehelper.h"
 #include "iconhelper.h"
 #include "statusdot.h"
+#include <QStackedWidget>
 #include <QTabBar>
 #include <QToolButton>
 #include "pengy_ffi.h"
@@ -135,6 +136,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
                             .value(m_config["model"].toString()).toVariant().toULongLong();
     if (!window) window = m_config["context_window"].toVariant().toULongLong();
     m_chatInput->setEmbedBudgetBytes(ChatInputWidget::embedBudgetForContext(window));
+    // Tabs opened later get their own composer, built with the same budget; see
+    // buildComposerFor().
     updateLlmClient();
     loadChatList();
     refreshModelCombo();
@@ -218,21 +221,18 @@ void MainWindow::setupUi() {
     connect(m_tabWidget, &QTabWidget::currentChanged,    this, &MainWindow::onTabChanged);
     rightSplitter->addWidget(m_tabWidget);
 
-    // Input row
+    // Input row. The composer is per tab, so the row holds a stack whose visible
+    // page is the active tab's own composer; see buildComposerFor().
     auto* inputRow = new QWidget;
     auto* inputLayout = new QHBoxLayout(inputRow);
     inputLayout->setContentsMargins(8, 4, 8, 4);
+    m_composerStack = new QStackedWidget;
+    // A blank page so the row is never empty (a stack with no page collapses to
+    // nothing). Tabs add their own composer on top of it; it is never typed in,
+    // and every tab that exists has its own by the time it is shown.
     m_chatInput = new ChatInputWidget;
-    connect(m_chatInput, &ChatInputWidget::messageSent, this, &MainWindow::sendMessage);
-    connect(m_chatInput, &ChatInputWidget::queueRecallRequested, this, [this](int direction) {
-        TabSession* active = tabForChat(m_activeChatId);
-        if (active) recallQueued(active, direction);
-    });
-    connect(m_chatInput, &ChatInputWidget::emptySubmit, this, [this] {
-        TabSession* active = tabForChat(m_activeChatId);
-        if (active && !sessionBusy(active)) releaseQueued(active);
-    });
-    inputLayout->addWidget(m_chatInput);
+    m_composerStack->addWidget(m_chatInput);
+    inputLayout->addWidget(m_composerStack);
 
     m_redactBtn = new QPushButton("Redact");
     m_redactBtn->setFixedHeight(scaledSize(32, m_runtimeUiScale));
@@ -274,9 +274,14 @@ void MainWindow::setupUi() {
 
 // ── Window-wide drag & drop ────────────────────────────────────────
 
+// The window-wide drop target belongs to the *active tab's* composer. With one
+// composer per tab, dropping onto the window has to attach to the chat on screen
+// -- the old shared composer made this ambiguous, and a drop while tab A was
+// selected could land in tab B if you switched before sending.
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
-    if (m_chatInput && ChatInputWidget::canAcceptDrag(event->mimeData())) {
-        m_chatInput->showDropCue(true);
+    ChatInputWidget* composer = activeComposer();
+    if (composer && ChatInputWidget::canAcceptDrag(event->mimeData())) {
+        composer->showDropCue(true);
         event->acceptProposedAction();
     } else {
         event->ignore();
@@ -284,20 +289,23 @@ void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
 }
 
 void MainWindow::dragMoveEvent(QDragMoveEvent* event) {
-    if (m_chatInput && ChatInputWidget::canAcceptDrag(event->mimeData()))
+    ChatInputWidget* composer = activeComposer();
+    if (composer && ChatInputWidget::canAcceptDrag(event->mimeData()))
         event->acceptProposedAction();
     else
         event->ignore();
 }
 
 void MainWindow::dragLeaveEvent(QDragLeaveEvent* event) {
-    if (m_chatInput) m_chatInput->showDropCue(false);
+    if (ChatInputWidget* composer = activeComposer()) composer->showDropCue(false);
     event->accept();
 }
 
 void MainWindow::dropEvent(QDropEvent* event) {
-    if (m_chatInput) m_chatInput->showDropCue(false);
-    if (m_chatInput && m_chatInput->handleDrop(event->mimeData()))
+    ChatInputWidget* composer = activeComposer();
+    if (!composer) { event->ignore(); return; }
+    composer->showDropCue(false);
+    if (composer->handleDrop(event->mimeData()))
         event->acceptProposedAction();
     else
         event->ignore();
@@ -313,6 +321,10 @@ void MainWindow::applyTheme() {
     qApp->setFont(scaledSystemFont(m_runtimeUiScale));
     qApp->setStyleSheet(appStyleSheet(theme, themeScale));
     if (m_chatInput) m_chatInput->applyTheme(theme, themeScale);
+    // Every tab's composer, including the ones not on screen: a theme change has
+    // to land on all of them or a background tab comes forward looking stale.
+    for (auto& session : m_openTabs)
+        if (session.chatInput) session.chatInput->applyTheme(theme, themeScale);
     if (m_chatHistory) {
         m_chatHistory->applyTheme(theme, themeScale);
         // The sidebar dot's diameter and colors come from the scale and the
@@ -467,6 +479,10 @@ TabSession* MainWindow::addTab(const QJsonObject& chat, bool switchTo) {
     QString chatId = chat["id"].toString();
     m_openTabs[chatId] = session;
 
+    // The tab gets its own composer, so it can hold a draft while another tab is
+    // in front. Built before the tab is added so onTabChanged() always finds one.
+    buildComposerFor(&m_openTabs[chatId]);
+
     QString title = chat["title"].toString("New Chat").left(30);
     int idx = m_tabWidget->addTab(chatView, title);
     installTabCloseButton(idx);
@@ -481,6 +497,75 @@ TabSession* MainWindow::addTab(const QJsonObject& chat, bool switchTo) {
 
     saveOpenTabs();
     return &m_openTabs[chatId];
+}
+
+// ── Per-tab composer ──────────────────────────────────────────────
+//
+// The composer belongs to the tab. A draft is part of the tab's context: a
+// half-typed prompt must not follow you to another chat, and a chat you are not
+// looking at must still be able to hold one. One widget per tab, stacked, with
+// the active tab's page shown.
+
+ChatInputWidget* MainWindow::composerFor(TabSession* session) {
+    return session ? session->chatInput : nullptr;
+}
+
+ChatInputWidget* MainWindow::activeComposer() const {
+    for (auto it = m_openTabs.constBegin(); it != m_openTabs.constEnd(); ++it)
+        if (it.key() == m_activeChatId) return it->chatInput;
+    return nullptr;
+}
+
+TabSession* MainWindow::sessionForTabIndex(int index) {
+    if (index < 0 || index >= m_tabWidget->count()) return nullptr;
+    QWidget* w = m_tabWidget->widget(index);
+    for (auto it = m_openTabs.begin(); it != m_openTabs.end(); ++it)
+        if (it->chatView == w) return &it.value();
+    return nullptr;
+}
+
+void MainWindow::buildComposerFor(TabSession* session) {
+    if (!session || !m_composerStack || session->chatInput) return;
+    auto* composer = new ChatInputWidget;
+    // The signals carry no tab id, so each composer's handlers capture their own
+    // session -- that is what keeps a background tab's Send going to *its* chat
+    // rather than to whatever tab happens to be in front.
+    connect(composer, &ChatInputWidget::messageSent, this,
+            [this, session](const QString& text, const QStringList& images) {
+                // Belt and braces: this composer is only reachable on screen when
+                // its tab is active, but a queued emit from a tab switch would
+                // otherwise send to the wrong chat.
+                if (session != tabForChat(m_activeChatId)) return;
+                sendMessage(text, images);
+            });
+    connect(composer, &ChatInputWidget::queueRecallRequested, this,
+            [this, session](int direction) { recallQueued(session, direction); });
+    connect(composer, &ChatInputWidget::emptySubmit, this, [this, session] {
+        if (!sessionBusy(session)) releaseQueued(session);
+    });
+
+    // Context budget and theme, so a composer built after startup matches one
+    // built during it.
+    qulonglong window = m_config["context_windows"].toObject()
+                            .value(m_config["model"].toString()).toVariant().toULongLong();
+    if (!window) window = m_config["context_window"].toVariant().toULongLong();
+    composer->setEmbedBudgetBytes(ChatInputWidget::embedBudgetForContext(window));
+    const Theme theme = makeTheme(m_config["theme_mode"].toString("system"),
+                                  m_config["theme_accent"].toString("default"));
+    composer->applyTheme(theme, m_runtimeUiScale);
+    composer->setQueueState(session->queue.previews(), session->queue.held(),
+                            sessionBusy(session));
+
+    session->chatInput = composer;
+    m_composerStack->addWidget(composer);
+}
+
+void MainWindow::destroyComposerFor(TabSession* session) {
+    if (!session || !session->chatInput || !m_composerStack) return;
+    QWidget* composer = session->chatInput;
+    session->chatInput = nullptr;
+    m_composerStack->removeWidget(composer);
+    composer->deleteLater();
 }
 
 void MainWindow::installTabCloseButton(int index) {
@@ -538,6 +623,7 @@ void MainWindow::closeTab(int index) {
     }
 
     m_tabWidget->removeTab(index);
+    destroyComposerFor(&m_openTabs[chatId]);
     m_openTabs.remove(chatId);
     saveOpenTabs();
 
@@ -552,6 +638,10 @@ void MainWindow::onTabChanged(int index) {
         if (it->chatView == w) {
             m_activeChatId = it.key();
             m_chatHistory->selectChatById(it.key());
+            // The composer follows the tab. setCurrentWidget() is what makes a
+            // background tab's half-typed prompt stop being on screen, and its
+            // own draft come back -- the whole point of the stack.
+            if (it->chatInput) m_composerStack->setCurrentWidget(it->chatInput);
             updateQuickSettingsFor(&it.value());
             m_stopBtn->setVisible(it->thinking);
             refreshQueueUi(&it.value());
@@ -660,6 +750,31 @@ QPixmap MainWindow::testTabDotSelected(int index) const {
     if (index < 0 || index >= m_tabWidget->count()) return {};
     return m_tabWidget->tabBar()->tabIcon(index).pixmap(
         scaledSize(13, m_runtimeUiScale), QIcon::Selected, QIcon::Off);
+}
+
+ChatInputWidget* MainWindow::testComposerForTab(int index) {
+    return composerFor(sessionForTabIndex(index));
+}
+
+ChatInputWidget* MainWindow::testVisibleComposer() const {
+    return qobject_cast<ChatInputWidget*>(m_composerStack->currentWidget());
+}
+
+void MainWindow::testSetComposerText(int index, const QString& text) {
+    if (ChatInputWidget* composer = testComposerForTab(index))
+        composer->setComposerText(text);
+}
+
+QString MainWindow::testComposerText(int index) {
+    ChatInputWidget* composer = testComposerForTab(index);
+    if (!composer) return {};
+    // The composer's own text, not a copy MainWindow keeps -- so a draft that
+    // only survived in some side store would not pass this.
+    return composer->findChild<QTextEdit*>()->toPlainText();
+}
+
+void MainWindow::testCloseTab(int index) {
+    closeTab(index);
 }
 
 void MainWindow::testAddTab(const QString& title) {
@@ -1138,12 +1253,13 @@ void MainWindow::enqueueForTurn(TabSession* session, const QString& text,
 }
 
 void MainWindow::refreshQueueUi(TabSession* session) {
-    // One composer is shared by every tab, so only the active tab's queue is on
-    // screen; the others refresh when they become active (onTabChanged).
-    if (!session || session != tabForChat(m_activeChatId)) return;
-    if (!m_chatInput) return;  // tab bookkeeping can run before setupUi() builds it
-    m_chatInput->setQueueState(session->queue.previews(), session->queue.held(),
-                               sessionBusy(session));
+    // Every tab has its own composer, so every tab's queue strip is refreshed --
+    // not just the active one. A background tab's strip is simply not on screen;
+    // when it comes forward it is already correct.
+    ChatInputWidget* composer = composerFor(session);
+    if (!composer) return;  // tab bookkeeping can run before setupUi() builds it
+    composer->setQueueState(session->queue.previews(), session->queue.held(),
+                            sessionBusy(session));
 }
 
 // Send the oldest queued message. Callers check that the tab is idle first: a
@@ -1162,12 +1278,13 @@ void MainWindow::releaseQueued(TabSession* session) {
 // Enter re-queues it (while the turn runs) and nothing is ever sent twice.
 void MainWindow::recallQueued(TabSession* session, int direction) {
     if (!session || session->queue.isEmpty()) return;
-    if (!m_chatInput->composerEmpty()) return;
+    ChatInputWidget* composer = composerFor(session);
+    if (!composer || !composer->composerEmpty()) return;
     const QueuedMessage item = direction < 0 ? session->queue.takeNewest()
                                              : session->queue.takeOldest();
     if (item.text.isEmpty() && item.images.isEmpty()) return;
-    m_chatInput->setComposerText(item.text);
-    if (!item.images.isEmpty()) m_chatInput->attachPaths(item.images);
+    composer->setComposerText(item.text);
+    if (!item.images.isEmpty()) composer->attachPaths(item.images);
     refreshQueueUi(session);
 }
 
