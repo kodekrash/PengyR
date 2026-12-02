@@ -132,6 +132,5 @@ private:
     // Theme color of the drawn status dot; see refreshStatusDot().
     QString      m_statusColor;
     QString      m_statusDotStyle = "circle";
-    QString      m_themeMode = "dark";
     QString      m_currentModel;
 };

@@ -1,5 +1,4 @@
 #include "chathistory.h"
-#include "statusdot.h"
 #include <QSignalBlocker>
 #include <algorithm>
 #include <cmath>
@@ -242,10 +241,6 @@ void ChatHistoryWidget::setupUi() {
 void ChatHistoryWidget::applyTheme(const Theme& theme, int scale) {
     m_theme = theme;
     m_scale = scale;
-    // Kept for callers that draw their own dot from this widget's state -- the
-    // tab indicators read statusColor() and themeMode() rather than keeping a
-    // second copy of the theme.
-    m_themeMode = theme["mode"].isEmpty() ? QStringLiteral("dark") : theme["mode"];
     setStyleSheet(QString("ChatHistoryWidget { background-color:%1; color:%2; } QFrame { border-color:%3; }")
                   .arg(theme["panel"], theme["fg"], theme["border"]));
     const QString listStyle = QString(R"(
