@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=Pengy
-Comment=LLM Chat Desktop Application
+Name=TK1
+Comment=TK1 — local-first AI agent (kodekrash fork of PengyR)
 Exec=pengy-kodekrash
 Icon=pengy
 Type=Application

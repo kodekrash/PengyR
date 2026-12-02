@@ -18,7 +18,9 @@
 #include "chattitle.h"
 #include "themehelper.h"
 #include "iconhelper.h"
+#include "forkidentity.h"
 #include "statusdot.h"
+#include "version.h"
 #include <QStackedWidget>
 #include <QTabBar>
 #include <QToolButton>
@@ -181,7 +183,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 // ── UI setup ──────────────────────────────────────────────────────
 
 void MainWindow::setupUi() {
-    setWindowTitle("Pengy 🐧");
+    setWindowTitle(forkWindowTitle());
     resize(1100, 700);
 
     auto* central = new QWidget;

@@ -5,6 +5,13 @@
 #include <QImage>
 #include <QPixmap>
 
+// The fork's own avatar. Chosen at compile time, not runtime: an upstream build
+// must never be able to pick this up, and a fork build must never fall back to
+// upstream's penguin, so the decision belongs in the build rather than in a
+// setting a user could flip (or a merge could lose).
+#ifdef PENGY_FORK_SUFFIX
+inline QIcon pengyApplicationIcon() { return QIcon(QStringLiteral(":/assets/fork/fork.png")); }
+#else
 inline QIcon pengyApplicationIcon() {
 #ifdef Q_OS_MACOS
     // Qt 6.11.1's QImage::toCGImage can pass an invalid CGColorSpace to
@@ -18,3 +25,4 @@ inline QIcon pengyApplicationIcon() {
     return QIcon(QStringLiteral(":/pengy.png"));
 #endif
 }
+#endif

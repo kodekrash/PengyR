@@ -2,6 +2,10 @@
 <RCC version="1.0">
     <qresource prefix="/">
         <file>pengy.png</file>
+        <!-- This fork's own identity: its avatar, and the icon the AppImage and
+             the window use. Named fork.png rather than a second pengy.png so a
+             merge with upstream cannot silently resolve one for the other. -->
+        <file>assets/fork/fork.png</file>
         <file alias="icons/attach.svg">assets/icons/attach.svg</file>
         <file alias="icons/close.svg">assets/icons/close.svg</file>
         <file alias="icons/delete.svg">assets/icons/delete.svg</file>

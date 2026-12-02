@@ -12,6 +12,46 @@ string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" PENGY_VERSION_STRING "${PENGY_VER
 
 project(Pengy VERSION ${PENGY_VERSION_STRING} LANGUAGES CXX)
 
+# ── Build identity ────────────────────────────────────────────────
+# The base version above is upstream's (patw/PengyR) number, read from
+# Cargo.toml; it is deliberately NOT bumped by this fork, so it always names the
+# release the fork was built on. What is added here is when, and from what:
+#
+#   PENGY_BASE_VERSION  upstream's release, e.g. 1.16.2
+#   PENGY_BUILD_STAMP   local build time, e.g. 20261202-1145
+#   PENGY_BUILD_SHA     the commit built, when git can be asked
+#
+# Set once, at configure time. A re-run of cmake picks up a new stamp, which is
+# the honest behaviour: the stamp describes the build, not the source.
+set(PENGY_BASE_VERSION "${PENGY_VERSION_STRING}")
+string(TIMESTAMP PENGY_BUILD_STAMP "%Y%m%d-%H%M")
+set(PENGY_BUILD_SHA "")
+find_package(Git QUIET)
+if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../.git")
+  # The short commit, not `git describe`: describe reports the nearest reachable
+  # tag, which on a fork that merges upstream can be an older release than the
+  # base version already stated above (it said v1.16.0 on a 1.16.2 tree). A bare
+  # sha cannot contradict the base version, so it is the honest field.
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    OUTPUT_VARIABLE PENGY_BUILD_SHA
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  # A build from a dirty tree is not the commit it names, and saying so is the
+  # difference between a citation and a guess.
+  execute_process(
+    COMMAND "${GIT_EXECUTABLE}" status --porcelain --untracked-files=no
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+    OUTPUT_VARIABLE PENGY_BUILD_DIRTY
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET)
+  if(NOT PENGY_BUILD_SHA STREQUAL "" AND NOT PENGY_BUILD_DIRTY STREQUAL "")
+    set(PENGY_BUILD_SHA "${PENGY_BUILD_SHA}-dirty")
+  endif()
+endif()
+message(STATUS "Build: base ${PENGY_BASE_VERSION}, stamp ${PENGY_BUILD_STAMP}, sha ${PENGY_BUILD_SHA}")
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -23,6 +63,12 @@ configure_file(
     ${CMAKE_BINARY_DIR}/version.h
     @ONLY
 )
+
+# version.h lands in the build directory, and everything that includes
+# forkidentity.h needs to find it -- not just the main target. Directory-scoped
+# on purpose: the test targets link the same sources, and adding the include
+# path to each of them individually is how one gets missed.
+include_directories(${CMAKE_BINARY_DIR})
 
 # Platform detection
 if(APPLE)
@@ -421,4 +467,52 @@ if(PENGY_BUILD_TESTS)
     )
   endif()
   add_test(NAME pengy_per_tab_composer_test COMMAND pengy_per_tab_composer_test)
+
+  # What this build calls itself: window title, --version line and About tab.
+  # Needs the fork suffix defined, because the point is that a fork build says so
+  # and an upstream build does not.
+  add_executable(pengy_fork_identity_test
+    tests/test_fork_identity.cpp
+    mainwindow.cpp toolconfirmdialog.cpp chathistory.cpp chatview.cpp
+    chatinput.cpp chatworker.cpp settingsdialog.cpp tasksdialog.cpp
+    editchatdialog.cpp bulkrename.cpp chattitle_ffi.cpp chatsearch_ffi.cpp
+    resources.qrc
+  )
+  target_compile_definitions(pengy_fork_identity_test PRIVATE PENGY_UNIT_TEST)
+  target_include_directories(pengy_fork_identity_test PRIVATE ${CMAKE_SOURCE_DIR})
+  if(PENGY_FORK_SUFFIX)
+    target_compile_definitions(pengy_fork_identity_test PRIVATE
+      PENGY_FORK_NAME="${PENGY_FORK_SUFFIX}")
+  endif()
+  if(PENGY_RUST_STATIC)
+    if(WIN32)
+      target_link_libraries(pengy_fork_identity_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        ws2_32 userenv ntdll bcrypt advapi32
+      )
+    elseif(APPLE)
+      target_link_libraries(pengy_fork_identity_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        "${OPENSSL_ROOT_DIR}/lib/libssl.dylib"
+        "${OPENSSL_ROOT_DIR}/lib/libcrypto.dylib"
+        "-framework Security" "-framework CoreFoundation" "-framework SystemConfiguration"
+        pthread dl
+      )
+    else()
+      target_link_libraries(pengy_fork_identity_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        OpenSSL::SSL OpenSSL::Crypto
+        pthread dl m
+      )
+    endif()
+  else()
+    target_link_libraries(pengy_fork_identity_test PRIVATE
+      Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+      ${PENGY_CORE_LIB}
+    )
+  endif()
+  add_test(NAME pengy_fork_identity_test COMMAND pengy_fork_identity_test)
 endif()

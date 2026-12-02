@@ -22,6 +22,7 @@
 #include <QTabWidget>
 #include <QFont>
 #include "themehelper.h"
+#include "forkidentity.h"
 #include "iconhelper.h"
 #include "skillshelper.h"
 #include <QFileDialog>
@@ -413,6 +414,36 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     versionFont.setPointSize(versionFont.pointSize() + 2);
     versionLabel->setFont(versionFont);
     aboutLayout->addWidget(versionLabel);
+
+    // ── Fork build identity ─────────────────────────────────────
+    // A fork build says what it is built on, what it adds, and when it was made.
+    // The upstream About above cannot: it reports the version number, which the
+    // fork deliberately shares with upstream.
+    if (isForkBuild()) {
+        auto* forkHeading = new QLabel(QString("%1 — kodekrash fork").arg(forkDisplayName()));
+        QFont forkFont = forkHeading->font();
+        forkFont.setBold(true);
+        forkFont.setPointSize(forkFont.pointSize() + 2);
+        forkHeading->setFont(forkFont);
+        aboutLayout->addWidget(forkHeading);
+
+        auto* baseLabel = new QLabel(
+            QString("Built on Pat's %1").arg(QStringLiteral(PENGY_BASE_VERSION)));
+        aboutLayout->addWidget(baseLabel);
+
+        auto* builtLabel = new QLabel(QString("Build: %1").arg(forkBuildLine()));
+        builtLabel->setWordWrap(true);
+        aboutLayout->addWidget(builtLabel);
+
+        auto* featuresLabel = new QLabel(QString("Added by this fork: %1.")
+            .arg(forkFeaturesAdded()));
+        featuresLabel->setWordWrap(true);
+        aboutLayout->addWidget(featuresLabel);
+
+        auto* forkSep = new QFrame;
+        forkSep->setFrameShape(QFrame::HLine);
+        aboutLayout->addWidget(forkSep);
+    }
 
     QString githubUrl = about["github_url"].toString();
     auto* repoLabel = new QLabel(QString("<a href=\"%1\">%1</a>").arg(githubUrl));

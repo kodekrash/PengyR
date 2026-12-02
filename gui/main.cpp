@@ -11,6 +11,7 @@
 #include "appicon.h"
 #include "themehelper.h"
 #include "version.h"
+#include "forkidentity.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -38,7 +39,10 @@ static void attachParentConsole() {
 
 static void showHelp(const char* argv0) {
     QTextStream out(stdout);
-    out << "Pengy v" << PENGY_VERSION << " — Local-first AI agent with tools (GUI, Rust core)\n\n";
+    out << forkDisplayName() << " v" << PENGY_VERSION
+        << " — Local-first AI agent with tools (GUI, Rust core)\n";
+    if (isForkBuild()) out << forkBuildLine() << "\n";
+    out << "\n";
     out << "Usage: " << (argv0 ? argv0 : "pengy") << " [OPTIONS]\n\n";
     out << "Options:\n";
     out << "  -h, --help         Show this help message and exit.\n";
@@ -56,7 +60,11 @@ int main(int argc, char* argv[]) {
         const QString arg = QString::fromUtf8(argv[i]);
         if (arg == "-v" || arg == "--version") {
             attachParentConsole();
-            QTextStream(stdout) << "Pengy v" << PENGY_VERSION << "\n";
+            QTextStream(stdout) << forkDisplayName() << " v" << PENGY_VERSION;
+            // A fork build says what it is built on and when, because the version
+            // number alone is upstream's and cannot distinguish two fork builds.
+            if (isForkBuild()) QTextStream(stdout) << "  (" << forkBuildLine() << ")";
+            QTextStream(stdout) << "\n";
             return 0;
         }
         if (arg == "-h" || arg == "--help") {

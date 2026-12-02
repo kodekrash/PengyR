@@ -1,4 +1,16 @@
 // Auto-generated from version.h.in — do not edit directly
 #pragma once
 
+// Upstream's release number. Read from Cargo.toml, which this fork does not
+// bump, so it always names the patw/PengyR release the fork was built on.
 #define PENGY_VERSION "@PROJECT_VERSION@"
+
+// ── Build identity ────────────────────────────────────────────────
+// Who built this, from what, and when. The base version above is upstream's;
+// these describe the build itself. See gui/CMakeLists.txt for how they are set.
+#define PENGY_BASE_VERSION "@PENGY_BASE_VERSION@"
+#define PENGY_BUILD_STAMP  "@PENGY_BUILD_STAMP@"
+#define PENGY_BUILD_SHA    "@PENGY_BUILD_SHA@"
+// The fork's own name, empty in an upstream build. Used to decide whether this
+// build presents itself as Pengy or as the fork.
+#define PENGY_FORK_NAME    "@PENGY_FORK_SUFFIX@"

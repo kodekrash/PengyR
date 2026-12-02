@@ -15,7 +15,25 @@ PROJECT_ROOT="$(dirname "$ROOT")"
 # nothing.
 FORK_SUFFIX="kodekrash"
 APP_BINARY="pengy-$FORK_SUFFIX"
-APPIMAGE_NAME="PengyR-$FORK_SUFFIX-x86_64.AppImage"
+
+# The artifact name carries the base release and the build time:
+#
+#   PengyR-kodekrash-v1.16.2-20261202-1145-x86_64.AppImage
+#                  ^^^^^^^  ^^^^^^^^^^^^^
+#                  Pat's    when this build was made
+#
+# The base version is upstream's, read from Cargo.toml -- this fork does not bump
+# it, so it names the patw/PengyR release the fork sits on. Two builds of the same
+# base are then told apart by the stamp, which is why the stamp is here and the
+# commit is not: a filename is for a human choosing a file, and "which one is
+# newer" is the question they are asking. The commit is in the About tab.
+BASE_VERSION="$(grep -oP '^version\s*=\s*"\K[0-9.]+' "$PROJECT_ROOT/Cargo.toml" | head -1)"
+if [ -z "$BASE_VERSION" ]; then
+    echo "ERROR: could not read the base version from $PROJECT_ROOT/Cargo.toml" >&2
+    exit 1
+fi
+BUILD_STAMP="$(date +%Y%m%d-%H%M)"
+APPIMAGE_NAME="PengyR-$FORK_SUFFIX-v$BASE_VERSION-$BUILD_STAMP-x86_64.AppImage"
 
 echo "==> Cleaning AppDir..."
 rm -rf "$APPDIR"
@@ -38,7 +56,12 @@ make -j$(nproc) 2>&1 | tail -3
 # 3. Copy binary + assets to AppDir
 echo "==> Assembling AppDir..."
 cp "$PROJECT_ROOT/gui/build/$APP_BINARY" "$APPDIR/usr/bin/"
-cp "$APPIMAGE_DIR/pengy.desktop" "$APPDIR/usr/share/applications/"
+# The desktop entry is generated, not copied: Name and Exec have to match this
+# build's own identity and binary name, and a stale copy is how an installed
+# AppImage ends up launching nothing (or launching upstream's pengy).
+sed -e "s|^Name=.*|Name=$( [ "$FORK_SUFFIX" = "kodekrash" ] && echo "TK1" || echo "Pengy" )|" \
+    -e "s|^Exec=.*|Exec=$APP_BINARY|" \
+    "$APPIMAGE_DIR/pengy.desktop" > "$APPDIR/usr/share/applications/pengy.desktop"
 cp "$APPIMAGE_DIR/pengy.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/"
 cp "$APPIMAGE_DIR/pengy.png" "$APPDIR/pengy.png"
 
@@ -177,4 +200,5 @@ done < <(find "$APPDIR/usr/plugins" -type f -name '*.so' \( -path '*/platforms/l
 
 echo ""
 echo "==> Done!"
+echo "    base release: $BASE_VERSION   built: $BUILD_STAMP"
 ls -lh "$PROJECT_ROOT/$APPIMAGE_NAME" 2>/dev/null || echo "AppImage not found, check output above"
