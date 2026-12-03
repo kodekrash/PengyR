@@ -99,7 +99,7 @@ pub fn import_image(
     if w == 0 || h == 0 || (w as u64) * (h as u64) > MAX_PIXELS {
         return Err("image exceeds decoded pixel limit".into());
     }
-    let hex = format!("{:x}", Sha256::digest(&bytes));
+    let hex = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>();
     let id = format!("sha256:{hex}");
     let source = object_path(&id)?;
     if !source.exists() {
@@ -113,7 +113,7 @@ pub fn import_image(
         name: name.replace('\0', "").trim().chars().take(240).collect(),
         media_type: mime(format).into(),
         byte_size: bytes.len() as u64,
-        created_at: chrono::Utc::now().to_rfc3339(),
+        created_at: jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string(),
         image: Some(ImageMetadata {
             width: w,
             height: h,

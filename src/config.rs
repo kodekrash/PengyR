@@ -475,7 +475,7 @@ fn backup_corrupt_file(path: &std::path::Path) {
 
 /// Fill dynamic placeholders in the system message template.
 pub fn render_system_message(template: &str) -> String {
-    let today = chrono::Local::now().format("%B %d, %Y").to_string();
+    let today = jiff::ZonedDateTime::now().strftime("%B %d, %Y").to_string();
     let username = whoami();
     let hostname = hostname();
     let osinfo = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);

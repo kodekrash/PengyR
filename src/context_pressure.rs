@@ -19,7 +19,7 @@ static SAMPLES: LazyLock<Mutex<HashMap<String, Pressure>>> =
 fn hashes(messages: &[Value]) -> Vec<String> {
     messages
         .iter()
-        .map(|m| format!("{:x}", Sha256::digest(m.to_string().as_bytes())))
+        .map(|m| Sha256::digest(m.to_string().as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>())
         .collect()
 }
 impl Pressure {

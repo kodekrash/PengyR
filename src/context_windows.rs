@@ -31,7 +31,7 @@ fn route(base: &str, model: &str) -> PathBuf {
     let key = serde_json::to_vec(&[base.trim().trim_end_matches('/'), model]).unwrap();
     crate::config::pengy_config_dir()
         .join("context_windows")
-        .join(format!("{:x}.json", Sha256::digest(key)))
+        .join(Sha256::digest(key).iter().map(|b| format!("{b:02x}")).collect::<String>() + ".json")
 }
 fn read(path: &Path, base: &str, model: &str) -> Option<Option<Window>> {
     let entry: Entry = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;

@@ -25,7 +25,9 @@ crate-type = ["lib", "staticlib", "cdylib"]
 
 # Windows-specific: needed for static linking on MSVC
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-sys = "0.48"
+# Needed for static linking on MSVC. Nothing in the source references it; it is a
+# transitive link target, not an API dependency.
+windows-sys = "0.101"
 
 # SIGPIPE control for run_bash host= (see tools::ignore_default_sigpipe)
 [target.'cfg(unix)'.dependencies]
@@ -35,11 +37,20 @@ libc = "0.2"
 # Async runtime
 tokio = { version = "1", features = ["full"] }
 
-# HTTP client
-reqwest = { version = "0.12", features = ["json", "rustls-tls-native-roots", "stream", "http2"], default-features = false }
+# HTTP client. 0.13: the `rustls-tls-native-roots` feature was removed; `rustls`
+# now verifies against native OS roots via rustls-platform-verifier (same
+# behavior, with aws-lc-rs as the crypto provider), and `query`/`form` are
+# opt-in features rather than always-on.
+reqwest = { version = "0.13", features = ["json", "query", "form", "rustls", "stream", "http2"], default-features = false }
 
-# Browser-impersonating HTTP client (TLS/JA3/JA4/HTTP2 fingerprinting)
-primp = "2"
+# Browser-impersonating HTTP client (TLS/JA3/JA4/HTTP2 fingerprinting).
+# Held at 2.0.1 ON PURPOSE: primp 2.0.2 pulls primp-rustls 0.23.47, which
+# regresses the TLS-path certificate brotli chain (brotli 8.0.4 ->
+# brotli-decompressor 5.0.3, which still has the CVE-2026-111497 block-switch
+# defect). 2.0.1 ships brotli 9.1.x -> brotli-decompressor 6.2.0+, the fixed
+# state. Keep the TLS-path pin in the lock (see `cargo update -p primp-rustls --precise 0.23.43`)
+# and unpin when the fork fixes its brotli deps.
+primp = "=2.0.1"
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
@@ -49,24 +60,26 @@ serde_json = "1"
 regex = "1"
 
 # XDG dirs
-dirs = "5"
+dirs = "7"
 
 # UUID
 uuid = { version = "1", features = ["v4"] }
 
-# Time
-chrono = { version = "0.4", features = ["serde"] }
+# Time. chrono is unmaintained (RUSTSEC-2026-0543, no fix); jiff is its
+# modern replacement and is strftime-compatible with the format strings in
+# the sources.
+jiff = "1"
 
 # Misc
 once_cell = "1"
 futures-util = "0.3"
 url = "2"
 walkdir = "2"
-scraper = "0.21"
-rand = "0.8"
+scraper = "0.29"
+rand = "0.10"
 image = "0.25"
-base64 = "0.22"
-sha2 = "0.10"
+base64 = "0.23"
+sha2 = "0.11"
 
 [dev-dependencies]
 tempfile = "3"

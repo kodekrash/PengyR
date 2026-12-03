@@ -251,7 +251,7 @@ cargo test
 | Crate | Purpose |
 |-------|---------|
 | `tokio` | Async runtime |
-| `reqwest` | HTTP client |
+| `reqwest` | HTTP client (rustls) |
 | `primp` | Browser-impersonating HTTP client (TLS/JA3/JA4 fingerprinting) |
 | `serde` / `serde_json` | JSON serialization |
 | `scraper` | HTML parsing for `fetch_url` |
