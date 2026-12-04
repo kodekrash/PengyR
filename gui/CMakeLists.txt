@@ -326,4 +326,47 @@ if(PENGY_BUILD_TESTS)
   target_include_directories(pengy_skins_test PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(pengy_skins_test PRIVATE Qt6::Core Qt6::Widgets Qt6::Svg Qt6::Test)
   add_test(NAME pengy_skins_test COMMAND pengy_skins_test)
+
+  # That a skin is actually applied: the loader tests above cover loading, this
+  # covers the wiring, which is what breaks silently.
+  add_executable(pengy_skin_live_switch_test
+    tests/test_skin_live_switch.cpp
+    mainwindow.cpp toolconfirmdialog.cpp chathistory.cpp chatview.cpp
+    chatinput.cpp chatworker.cpp settingsdialog.cpp tasksdialog.cpp
+    editchatdialog.cpp bulkrename.cpp chattitle_ffi.cpp chatsearch_ffi.cpp
+    resources.qrc
+  )
+  target_compile_definitions(pengy_skin_live_switch_test PRIVATE PENGY_UNIT_TEST)
+  target_include_directories(pengy_skin_live_switch_test PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+  if(PENGY_RUST_STATIC)
+    if(WIN32)
+      target_link_libraries(pengy_skin_live_switch_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        ws2_32 userenv ntdll bcrypt advapi32
+      )
+    elseif(APPLE)
+      target_link_libraries(pengy_skin_live_switch_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        "${OPENSSL_ROOT_DIR}/lib/libssl.dylib"
+        "${OPENSSL_ROOT_DIR}/lib/libcrypto.dylib"
+        "-framework Security" "-framework CoreFoundation" "-framework SystemConfiguration"
+        pthread dl
+      )
+    else()
+      target_link_libraries(pengy_skin_live_switch_test PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+        ${PENGY_CORE_LIB}
+        OpenSSL::SSL OpenSSL::Crypto
+        pthread dl m
+      )
+    endif()
+  else()
+    target_link_libraries(pengy_skin_live_switch_test PRIVATE
+      Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg Qt6::Test
+      ${PENGY_CORE_LIB}
+    )
+  endif()
+  add_test(NAME pengy_skin_live_switch_test COMMAND pengy_skin_live_switch_test)
 endif()

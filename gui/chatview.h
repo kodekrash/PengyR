@@ -34,6 +34,12 @@ public:
     void renderNow();
     void clear();
     void applyTheme(const Theme& theme, int scale = 100);
+#ifdef PENGY_UNIT_TEST
+    /// The full transcript stylesheet, built-in rules plus any skin. Exposed so a
+    /// test can check that a skin extends the built-in sheet rather than
+    /// replacing it -- losing the attachment and table rules is the failure mode.
+    QString testBuildCss() const { return buildCss(); }
+#endif
     // Human / assistant role labels, derived from config by MainWindow. The
     // defaults are the strings Pengy shipped with, so a ChatView used without
     // MainWindow renders exactly as before.
