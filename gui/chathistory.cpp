@@ -126,7 +126,7 @@ void ChatHistoryWidget::setupUi() {
     // search is showing.
     m_listStack = new QStackedWidget;
     m_chatList = new QListWidget;
-    m_chatList->setStyleSheet("QListWidget::item { padding: 2px; }");
+    pengyClass(m_chatList, "chat-list");
     connect(m_chatList, &QListWidget::itemClicked, this, &ChatHistoryWidget::onItemClicked);
     m_listStack->addWidget(m_chatList);
 
@@ -154,7 +154,7 @@ void ChatHistoryWidget::setupUi() {
 
     auto* statusRow = new QHBoxLayout;
     m_statusLabel = new QLabel("Status");
-    m_statusLabel->setStyleSheet(QString("font-weight: bold; color: %1;").arg(m_theme["fg"]));
+    pengyClass(m_statusLabel, "bold");
     statusRow->addWidget(m_statusLabel);
 
     // The dot is *drawn*, not a "●" glyph: see refreshStatusDot().
@@ -164,7 +164,7 @@ void ChatHistoryWidget::setupUi() {
     statusRow->addWidget(m_statusDot);
 
     m_statusText = new QLabel("Idle");
-    m_statusText->setStyleSheet(QString("color: %1;").arg(m_theme["fg"]));
+    pengyClass(m_statusText, "body");
     statusRow->addWidget(m_statusText);
     statusRow->addStretch();
     qsLayout->addLayout(statusRow);
@@ -175,7 +175,7 @@ void ChatHistoryWidget::setupUi() {
 
     auto* modelRow = new QHBoxLayout;
     m_modelLabel = new QLabel("Model:");
-    m_modelLabel->setStyleSheet(QString("color: %1;").arg(m_theme["fg"]));
+    pengyClass(m_modelLabel, "body");
     modelRow->addWidget(m_modelLabel);
 
     m_modelCombo = new QComboBox;
@@ -194,7 +194,7 @@ void ChatHistoryWidget::setupUi() {
 
     m_modelHint = new QLabel("");
     m_modelHint->setWordWrap(true);
-    m_modelHint->setStyleSheet(QString("color: %1; font-size: 9pt;").arg(m_theme["muted"]));
+    pengyClass(m_modelHint, "muted-small");
     m_modelHint->hide();  // shown only when setModels() has no cached list
     qsLayout->addWidget(m_modelHint);
 
@@ -221,7 +221,7 @@ void ChatHistoryWidget::setupUi() {
     qsLayout->addLayout(effortRow);
 
     m_tokensLabel = new QLabel("Tokens: —");
-    m_tokensLabel->setStyleSheet(QString("color: %1;").arg(m_theme["fg"]));
+    pengyClass(m_tokensLabel, "body");
     qsLayout->addWidget(m_tokensLabel);
     m_rateLabel = new QLabel("Last: — tok/s");
     m_rateLabel->setObjectName("responseRateLabel");
@@ -241,37 +241,31 @@ void ChatHistoryWidget::setupUi() {
 void ChatHistoryWidget::applyTheme(const Theme& theme, int scale) {
     m_theme = theme;
     m_scale = scale;
-    setStyleSheet(QString("ChatHistoryWidget { background-color:%1; color:%2; } QFrame { border-color:%3; }")
-                  .arg(theme["panel"], theme["fg"], theme["border"]));
-    const QString listStyle = QString(R"(
-QListWidget { background-color:%1; color:%2; border:1px solid %3; border-radius:6px; outline:none; }
-QListWidget::item { color:%2; padding:2px; border-radius:6px; }
-QListWidget::item:selected { background-color:%4; color:%2; }
-QListWidget::item:hover { background-color:%5; }
-)" ).arg(theme["panel"], theme["fg"], theme["border_soft"], theme["selection"], theme["hover"]);
-    m_chatList->setStyleSheet(listStyle);
-    m_resultsList->setStyleSheet(listStyle);
+    pengyClass(this, "sidebar");
+    // Both lists carry the same class; skin.qss styles them together. Results
+    // get their own class so a skin can distinguish them if it wants to.
+    pengyClass(m_chatList, "chat-list");
+    pengyClass(m_resultsList, "result-list");
     int controlH = scaledSize(36, scale);
     m_newChatBtn->setFixedHeight(controlH);
     for (QPushButton* button : {m_settingsBtn, m_tasksBtn}) button->setFixedSize(controlH, controlH);
     m_searchInput->setFixedHeight(scaledSize(30, scale));
     m_searchIconAction->setIcon(QIcon(renderPengyIcon("search", theme["muted"], scaledSize(16, scale))));
-    m_searchStatus->setStyleSheet(QString("color:%1;").arg(theme["muted"]));
+    pengyClass(m_searchStatus, "muted");
     applyPengyIcon(m_newChatBtn, "new-chat", theme, scaledSize(16, scale));
     applyPengyIcon(m_settingsBtn, "settings", theme, scaledSize(16, scale));
     applyPengyIcon(m_tasksBtn, "tasks", theme, scaledSize(16, scale));
-    if (m_statusLabel) m_statusLabel->setStyleSheet(QString("font-weight:bold; color:%1;").arg(theme["fg"]));
+    pengyClass(m_statusLabel, "bold");
     // The dot's diameter is derived from the scale, so a scale change must redraw it.
     refreshStatusDot();
-    for (QLabel* label : {m_statusText, m_modelLabel, m_effortLabel, m_tokensLabel, m_rateLabel}) {
-        if (label) label->setStyleSheet(QString("color:%1;").arg(theme["fg"]));
-    }
-    if (m_modelHint) m_modelHint->setStyleSheet(QString("color:%1; font-size: 9pt;").arg(theme["muted"]));
+    for (QLabel* label : {m_statusText, m_modelLabel, m_effortLabel, m_tokensLabel, m_rateLabel})
+        pengyClass(label, "body");
+    pengyClass(m_modelHint, "muted-small");
 }
 
 QWidget* ChatHistoryWidget::makeItemWidget(const QString& id, const QString& title) {
     auto* w = new QWidget;
-    w->setStyleSheet(QString("background-color:%1; color:%2;").arg(m_theme["panel"], m_theme["fg"]));
+    pengyClass(w, "panel-bg");
     auto* layout = new QHBoxLayout(w);
     layout->setContentsMargins(4, 2, 2, 2);
     layout->setSpacing(2);
@@ -280,16 +274,12 @@ QWidget* ChatHistoryWidget::makeItemWidget(const QString& id, const QString& tit
     label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     layout->addWidget(label, 1);
 
-    QString btnStyle = QString(
-        "QPushButton { background-color:transparent; color:%1; border:none; border-radius:4px; font-size:13px; padding:0px; }"
-        "QPushButton:hover { background-color:%2; }").arg(m_theme["fg"], m_theme["hover"]);
-
     auto* editBtn = new QPushButton;
     editBtn->setFixedSize(scaledSize(24, m_scale), scaledSize(24, m_scale));
     editBtn->setToolTip("Edit chat (rename, generate title, export)");
     editBtn->setAccessibleName("Edit chat");
     applyPengyIcon(editBtn, "edit", m_theme, scaledSize(14, m_scale));
-    editBtn->setStyleSheet(btnStyle);
+    pengyClass(editBtn, "row-button");
     connect(editBtn, &QPushButton::clicked, this, [this, id]() { emit editRequested(id); });
     layout->addWidget(editBtn);
 
@@ -298,7 +288,7 @@ QWidget* ChatHistoryWidget::makeItemWidget(const QString& id, const QString& tit
     delBtn->setToolTip("Delete chat");
     delBtn->setAccessibleName("Delete chat");
     applyPengyIcon(delBtn, "delete", m_theme, scaledSize(14, m_scale), "fg", "danger");
-    delBtn->setStyleSheet(btnStyle);
+    pengyClass(delBtn, "row-button");
     connect(delBtn, &QPushButton::clicked, this, [this, id]() { emit deleteRequested(id); });
     layout->addWidget(delBtn);
 
@@ -494,7 +484,7 @@ void ChatHistoryWidget::addResultRow(const QJsonObject& result) {
     label->setTextFormat(Qt::RichText);
     label->setWordWrap(true);
     label->setContentsMargins(4, 4, 4, 4);
-    label->setStyleSheet(QString("color:%1; background:transparent;").arg(m_theme["fg"]));
+    pengyClass(label, "transparent");
     label->setAttribute(Qt::WA_TransparentForMouseEvents);
     auto* item = new QListWidgetItem;
     item->setData(Qt::UserRole, result["id"].toString());

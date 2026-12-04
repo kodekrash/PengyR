@@ -39,6 +39,12 @@ pub struct Config {
     #[serde(default = "default_tool_confirmation")]
     pub tool_confirmation: String,
 
+    /// Name of the skin to use. Empty or unknown falls back to the built-in
+    /// default, so a deleted or misspelled skin degrades to the shipped look
+    /// rather than to an unstyled window.
+    #[serde(default = "default_skin")]
+    pub skin: String,
+
     /// Optional reasoning effort. Empty string = provider default / omit.
     #[serde(default)]
     pub reasoning_effort: String,
@@ -166,6 +172,9 @@ fn default_system_message() -> String {
 fn default_tool_confirmation() -> String {
     "none".into()
 }
+fn default_skin() -> String {
+    "default".into()
+}
 fn default_compact_at_percent() -> u64 { 75 }
 fn default_show_node_in_label() -> bool { true }
 fn default_auto_context_recovery() -> bool { true }
@@ -214,6 +223,7 @@ impl Default for Config {
             model: default_model(),
             system_message: default_system_message(),
             tool_confirmation: default_tool_confirmation(),
+            skin: default_skin(),
             reasoning_effort: String::new(),
             preserve_reasoning: false,
             context_keep_turns: 0,
@@ -344,6 +354,11 @@ pub fn load_config() -> Config {
                     if let Some(v) = obj.get("tool_confirmation") {
                         if let Some(s) = v.as_str() {
                             config.tool_confirmation = s.to_string();
+                        }
+                    }
+                    if let Some(v) = obj.get("skin") {
+                        if let Some(s) = v.as_str() {
+                            config.skin = s.to_string();
                         }
                     }
                     if let Some(v) = obj.get("reasoning_effort") {
@@ -738,6 +753,7 @@ mod tests {
             model: "llama3".into(),
             system_message: "You are {username}".into(),
             tool_confirmation: "safe".into(),
+            skin: default_skin(),
             reasoning_effort: "high".into(),
             preserve_reasoning: true,
             context_keep_turns: 5,

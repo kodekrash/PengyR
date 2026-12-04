@@ -22,6 +22,7 @@
 #include <QTabWidget>
 #include <QFont>
 #include "themehelper.h"
+#include "skin.h"
 #include "iconhelper.h"
 #include "skillshelper.h"
 #include <QFileDialog>
@@ -74,7 +75,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     uiForm->addRow(labelWithTip("UI Scale:", "Scales the entire UI. Restart Pengy to apply a change."), m_uiScale);
     auto* scaleNote = new QLabel("UI scale changes take effect after restarting Pengy.");
     scaleNote->setWordWrap(true);
-    scaleNote->setStyleSheet(QString("color:%1;").arg(makeTheme(config["theme_mode"].toString("system"), config["theme_accent"].toString("default"))["muted"]));
+    pengyClass(scaleNote, "muted");
     uiForm->addRow("", scaleNote);
     m_themeMode = new WidePopupComboBox;
     m_themeMode->addItem("System", "system");
@@ -92,6 +93,43 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     for (int i = 0; i < m_themeAccent->count(); ++i) if (m_themeAccent->itemData(i).toString() == ta) m_themeAccent->setCurrentIndex(i);
     m_themeAccent->setToolTip("Highlight color for buttons, links, and selection highlights.");
     uiForm->addRow(labelWithTip("Accent color:", "Highlight color for buttons, links, and selection highlights."), m_themeAccent);
+
+    // ── Skin ────────────────────────────────────────────────────
+    // A skin is a directory the user writes: colours, a widget stylesheet and a
+    // transcript stylesheet. The default ships in the binary, so the list always
+    // has at least one entry and "default" is always valid.
+    auto* skinRow = new QWidget;
+    auto* skinLayout = new QHBoxLayout(skinRow);
+    skinLayout->setContentsMargins(0, 0, 0, 0);
+    skinLayout->setSpacing(6);
+    m_skin = new WidePopupComboBox;
+    auto repopulateSkins = [this]() {
+        const QString current = m_skin->currentData().toString();
+        m_skin->clear();
+        m_skin->addItem(QString("Default (built in)"), QString("default"));
+        for (const QString& name : PengySkin::available())
+            if (name != QLatin1String(PengySkin::kDefaultName)) m_skin->addItem(name, name);
+        for (int i = 0; i < m_skin->count(); ++i)
+            if (m_skin->itemData(i).toString() == current) { m_skin->setCurrentIndex(i); break; }
+    };
+    repopulateSkins();
+    const QString configuredSkin = config["skin"].toString("default");
+    for (int i = 0; i < m_skin->count(); ++i)
+        if (m_skin->itemData(i).toString() == configuredSkin) { m_skin->setCurrentIndex(i); break; }
+    m_skin->setToolTip("The whole look, from a directory in the skins folder.");
+    skinLayout->addWidget(m_skin, 1);
+
+    auto* openSkinsBtn = new QPushButton("Open skins folder");
+    openSkinsBtn->setToolTip("Open the folder skins are read from. Each skin is a directory with skin.json, skin.qss and chat.css.");
+    connect(openSkinsBtn, &QPushButton::clicked, this, [this, repopulateSkins]() {
+        const QString dir = PengySkin::skinsDir();
+        QDir().mkpath(dir);
+        QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+        // A skin the user just made should appear without reopening Settings.
+        repopulateSkins();
+    });
+    skinLayout->addWidget(openSkinsBtn);
+    uiForm->addRow(labelWithTip("Skin:", "The whole look, from a directory in the skins folder."), skinRow);
 
     // Status dot style: how the sidebar indicator is drawn. Lives in Settings
     // rather than as a constant so the shape is a preference, not a hardcode.
@@ -135,7 +173,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     auto* bulkNote = new QLabel("Uses the saved default model, one request per chat. "
                                 "Replaces every chat's current title.");
     bulkNote->setWordWrap(true);
-    bulkNote->setStyleSheet(scaleNote->styleSheet());
+    pengyClass(bulkNote, "muted");
     uiForm->addRow("", bulkNote);
 
     tabs->addTab(uiTab, "UI");
@@ -301,9 +339,6 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     // this tab does both jobs in one place: seed the skills folder, then add
     // the pointer sentence. Nothing here writes outside the user's home, and
     // nothing happens until a button is pressed. No action here starts a chat.
-    const Theme skillsTheme = makeTheme(config["theme_mode"].toString("system"),
-                                        config["theme_accent"].toString("default"));
-    const QString mutedStyle = QString("color:%1;").arg(skillsTheme["muted"]);
 
     auto* extrasTab = new QWidget;
     auto* extrasLayout = new QVBoxLayout(extrasTab);
@@ -322,7 +357,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
         "folder is only useful once the system message mentions it \u2014 installing "
         "fills in both.");
     skillsBlurb->setWordWrap(true);
-    skillsBlurb->setStyleSheet(mutedStyle);
+    pengyClass(skillsBlurb, "muted");
     extrasLayout->addWidget(skillsBlurb);
 
     m_skillsStatus = new QLabel;
@@ -331,7 +366,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
 
     m_skillsDetail = new QLabel;
     m_skillsDetail->setWordWrap(true);
-    m_skillsDetail->setStyleSheet(mutedStyle);
+    pengyClass(m_skillsDetail, "muted");
     extrasLayout->addWidget(m_skillsDetail);
 
     m_skillsPath = new QLineEdit(Skills::displayPath(
@@ -355,6 +390,8 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     m_installSkills->setToolTip(
         "Copy the starter skills into the folder above and add the skills pointer to "
         "your system message. Existing files are never overwritten.");
+    const Theme skillsTheme = makeTheme(config["theme_mode"].toString("system"),
+                                        config["theme_accent"].toString("default"));
     applyPengyIcon(m_installSkills, "save", skillsTheme, 15);
     connect(m_installSkills, &QPushButton::clicked, this, [this]() { installSkills(); });
     actionsRow->addWidget(m_installSkills);
@@ -391,7 +428,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
     m_skillsPointerPreview = new QLabel(
         Skills::pointer(skillsRoot() + QLatin1Char('/') + Skills::indexName()));
     m_skillsPointerPreview->setWordWrap(true);
-    m_skillsPointerPreview->setStyleSheet(mutedStyle + "font-style:italic;");
+    pengyClass(m_skillsPointerPreview, "muted-italic");
     extrasLayout->addWidget(m_skillsPointerPreview);
 
     extrasLayout->addStretch();
@@ -462,6 +499,7 @@ SettingsDialog::SettingsDialog(QJsonObject config, QWidget* parent)
         m_config["ui_scale"] = m_uiScale->currentData().toInt();
         m_config["theme_mode"] = m_themeMode->currentData().toString();
         m_config["theme_accent"] = m_themeAccent->currentData().toString();
+        m_config["skin"] = m_skin->currentData().toString();
         m_config["status_dot_style"] = m_statusDotStyle->currentData().toString();
         m_config["user_label"] = chatLabelToStore(m_userLabel->text(), chatDefaultUserLabel());
         m_config["assistant_label"] = chatLabelToStore(m_assistantLabel->text(), chatDefaultAssistantLabel());
@@ -578,19 +616,12 @@ void SettingsDialog::setLit(QPushButton* button, bool lit) {
     const Theme theme = makeTheme(m_config["theme_mode"].toString("system"),
                                   m_config["theme_accent"].toString("default"));
     const QString iconName = button->property("pengyIcon").toString();
-    if (!lit) {
-        button->setStyleSheet(QString());
-        if (!iconName.isEmpty()) applyPengyIcon(button, iconName, theme, 15);
-        return;
-    }
-    button->setStyleSheet(QString(
-        "QPushButton { background-color:%1; color:%2; border:1px solid %1; font-weight:600; }"
-        "QPushButton:hover { background-color:%3; border-color:%3; }"
-        "QPushButton:pressed { background-color:%3; }"
-        "QPushButton:disabled { background-color:%4; color:%5; border:1px solid %6;"
-        " font-weight:normal; }")
-        .arg(theme["primary"], theme["primary_fg"], theme["primary_hover"],
-             theme["panel"], theme["muted"], theme["border_soft"]));
+    // The lit state is a dynamic property, not a stylesheet: QSS attribute
+    // selectors are how a skin restyles it. The property must be re-polished,
+    // because Qt does not re-evaluate selectors when a property changes.
+    button->setProperty("lit", lit);
+    button->style()->unpolish(button);
+    button->style()->polish(button);
     if (!iconName.isEmpty()) {
         // A dark icon on an accent fill disappears; invert it while lit.
         applyPengyIcon(button, iconName, theme, 15, "primary_fg");

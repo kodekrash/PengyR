@@ -95,6 +95,11 @@ private:
     void clearHitMarks();
     QString buildHtml();
     QString buildCss() const;
+    /// The stylesheet Pengy ships for the transcript, without any skin. A skin's
+    /// chat.css is appended to this, so it overrides what it names and inherits
+    /// the rest rather than having to reimplement attachment galleries, tables
+    /// and code blocks.
+    QString builtinCss() const;
     void invalidate(int idx);
     void invalidateAll();
     int toolBlockIndex(const QString& toolCallId) const;

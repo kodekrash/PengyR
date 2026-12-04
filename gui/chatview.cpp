@@ -68,8 +68,9 @@ void ChatView::applyTheme(const Theme& theme, int scale) {
     auto font = scaledChatFont(scale);
     setFont(font);
     document()->setDefaultFont(font);
-    setStyleSheet(QString("QTextBrowser { background-color:%1; color:%2; border:none; padding:0; }")
-                  .arg(m_theme["bg"], m_theme["fg"]));
+    // Class instead of an inline stylesheet: an inline rule beats the skin's, so
+    // the transcript's own colours would be unreachable. See pengyClass().
+    pengyClass(this, "transcript");
     document()->setDefaultStyleSheet(buildCss());
     m_cachedCss = buildCss();  // cache for use in buildHtml()
     // A new theme means new syntax-highlight colours, so every cached code
@@ -90,6 +91,17 @@ void ChatView::applyIdentity(const QString& user, const QString& assistant) {
 }
 
 QString ChatView::buildCss() const {
+    QString fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+    // The skin's transcript CSS is appended, not substituted: the built-in rules
+    // cover things a skin has no reason to reimplement (attachment galleries,
+    // tables, code blocks), and later rules win in CSS, so a skin overrides what
+    // it names and inherits the rest. A skin that replaced the whole sheet would
+    // have to reproduce all of it or silently lose those parts of the
+    // transcript.
+    return builtinCss() + chatStyleSheet(m_theme, activeSkin(), m_scale);
+}
+
+QString ChatView::builtinCss() const {
     QString fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
     return QString(R"CSS(
 body { font-family:"%1"; font-size:1em; background-color:%3; color:%4; margin:8px; }

@@ -75,7 +75,7 @@ EditChatDialog::EditChatDialog(const QJsonObject& chat, const QString& model,
 
     m_statusLabel = new QLabel;
     m_statusLabel->setWordWrap(true);
-    m_statusLabel->setStyleSheet(QString("color: %1;").arg(m_theme["muted"]));
+    pengyClass(m_statusLabel, "muted");
     m_statusLabel->hide();
     layout->addWidget(m_statusLabel);
 
@@ -96,8 +96,7 @@ EditChatDialog::EditChatDialog(const QJsonObject& chat, const QString& model,
     bottom->addWidget(buttons);
     layout->addLayout(bottom);
 
-    setStyleSheet(QString("QDialog { background-color: %1; color: %2; } QLabel { color: %2; }")
-                      .arg(m_theme["bg"], m_theme["fg"]));
+    pengyClass(this, "dialog");
 }
 
 QString EditChatDialog::title() const { return m_titleInput->text().trimmed(); }

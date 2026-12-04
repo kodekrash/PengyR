@@ -3,15 +3,36 @@
 #include <QMap>
 #include <QApplication>
 #include <QPalette>
+#include <QWidget>
 #include <QColor>
 #include <QFont>
 #include <QFontDatabase>
 #include <QtGlobal>
+#include "skin.h"
 
 struct Theme {
     QMap<QString, QString> c;
     QString operator[](const QString& key) const { return c.value(key); }
 };
+
+// ── Skin-addressable widget classes ───────────────────────────────
+//
+// A widget-level setStyleSheet() beats the application stylesheet, so any colour
+// or metric set inline is unreachable from a skin. Every such call in the app
+// has been replaced by a class name, which the stylesheet can then target:
+//
+//     QLabel[pengyClass="muted"] { color:{{muted}}; }
+//
+// The name is a property rather than an objectName because objectName is used
+// for lookup (findChild) and for test seams; overloading it would make a rename
+// break styling silently.
+//
+// The set is deliberately small and semantic -- "muted", not "grey-text" -- so a
+// skin restyles intent rather than guessing at each call site.
+inline void pengyClass(QWidget* w, const char* name) {
+    if (!w) return;
+    w->setProperty("pengyClass", QString::fromLatin1(name));
+}
 
 inline bool isDarkColor(const QColor& col) {
     return (0.299 * col.red() + 0.587 * col.green() + 0.114 * col.blue()) < 128;
@@ -49,7 +70,60 @@ inline void applyAccentSurface(Theme& t, const QString& mode, const QString& acc
     }
 }
 
+// Defined below; declared here because the skin-aware overload calls it and the
+// base builder is the larger function.
+inline Theme makeThemeBase(const QString& mode, const QString& accent);
+
+/// The application stylesheet Pengy shipped before skins existed. Declared here
+/// because appStyleSheet() falls back to it, and defined after it.
+inline QString builtinStyleSheet(const Theme& t, int scale);
+
+/// Build the theme, then let a skin override it.
+///
+/// Order matters and is deliberate: the base theme is computed first (mode,
+/// accent, and the derived primary/hover/focus values), then the skin's colours
+/// are laid over the top. So a skin that sets only `bg` keeps everything else,
+/// and a skin that sets `primary` also gets a matching hover -- see the note on
+/// derived keys below. This is what makes a two-line skin valid.
+inline Theme makeTheme(const QString& mode, const QString& accent, const QString& skinName) {
+    Theme t = makeThemeBase(mode, accent);
+    const QString skin = PengySkin::resolve(skinName);
+    if (skin.isEmpty()) return t;
+    QMap<QString, QString> colors = PengySkin::readColors(skin);
+    if (colors.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
+        colors = PengySkin::readColorsFrom(QStringLiteral(":/skins/default/skin.json"));
+    for (auto it = colors.constBegin(); it != colors.constEnd(); ++it)
+        t.c[it.key()] = it.value();
+    return t;
+}
+
+/// The skin the app is currently using.
+///
+/// A process-wide setting rather than a parameter threaded through every call
+/// site: makeTheme() is called in nineteen places (each dialog, each tab, each
+/// repaint of a dot) and every one of them would otherwise need to be told. The
+/// alternative -- passing a name everywhere -- is nineteen chances to forget,
+/// and a widget that forgot would render in the base theme against a skinned
+/// window, which looks like a bug rather than a missing argument.
+///
+/// Set once at startup from config, and again when the user changes it in
+/// Settings. Read-only for the duration of a paint, so it is safe to call from
+/// any thread that is already touching Qt widgets.
+inline QString& activeSkinName() {
+    static QString name = QStringLiteral("default");
+    return name;
+}
+
+inline void setActiveSkin(const QString& name) {
+    activeSkinName() = PengySkin::resolve(name);
+}
+
+inline QString activeSkin() { return activeSkinName(); }
+
 inline Theme makeTheme(const QString& mode, const QString& accent) {
+    return makeTheme(mode, accent, activeSkin());
+}
+inline Theme makeThemeBase(const QString& mode, const QString& accent) {
     QString resolved = mode;
     if (resolved != "light" && resolved != "dark") resolved = isDarkSystemPalette() ? "dark" : "light";
     Theme t;
@@ -64,6 +138,13 @@ inline Theme makeTheme(const QString& mode, const QString& accent) {
     QMap<QString, QString> secondary = {{"default","#89b4fa"},{"blue","#89b4fa"},{"teal","#94e2d5"},{"green","#a6e3a1"},{"orange","#fab387"},{"red","#f38ba8"},{"pink","#f5c2e7"},{"purple","#cba6f7"}};
     QMap<QString, QString> link = {{"default","#1e66f5"},{"blue","#1e66f5"},{"teal","#179299"},{"green","#40a02b"},{"orange","#df8e1d"},{"red","#d20f39"},{"pink","#c94eb3"},{"purple","#8839ef"}};
     QString a = primary.contains(accent) ? accent : "default";
+    // `default` and `blue` are the same accent (both #1e66f5), but
+    // applyAccentSurface only knows the seven named ones -- so asking for
+    // "default" matched no branch and left the raw base surface, while the
+    // primary/hover/focus values below were still the blue ones. Resolving
+    // "default" to "blue" here is what makes the surface agree with the accent
+    // it is colouring for.
+    if (a == QLatin1String("default")) a = QStringLiteral("blue");
     applyAccentSurface(t, resolved, a);
     t.c["accent_name"] = a;
     t.c["primary"] = primary[a];
@@ -95,7 +176,57 @@ inline QFont scaledChatFont(int scale) {
     return font;
 }
 
-inline QString appStyleSheet(const Theme& t, int scale) {
+/// The application stylesheet: the skin's, with tokens substituted, or the
+/// built-in one when the skin has no skin.qss.
+///
+/// An empty skinName means the built-in default. The built-in stylesheet and the
+/// default skin's skin.qss are kept in step deliberately, so a user comparing
+/// them sees one look rather than two.
+inline QString appStyleSheet(const Theme& t, int scale, const QString& skinName = QString()) {
+    const QString skin = PengySkin::resolve(skinName);
+    if (skin.isEmpty()) return builtinStyleSheet(t, scale);
+
+    QString qss = PengySkin::widgetQss(skin);
+    if (qss.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
+        qss = PengySkin::bundledDefault(QStringLiteral("skin.qss"));
+    if (qss.isEmpty()) return builtinStyleSheet(t, scale);
+
+    // Tokens: every theme key by name, plus the values that come from the UI
+    // scale rather than the palette. A skin names colours the way themehelper
+    // does, so the keys a skin can use are the keys the app already has -- one
+    // vocabulary, not two.
+    QMap<QString, QString> values = t.c;
+    values[QStringLiteral("padV")] = QString::number(scaledSize(5, scale));
+    values[QStringLiteral("padH")] = QString::number(scaledSize(10, scale));
+    values[QStringLiteral("font_family")] = scaledSystemFont(scale).family();
+    values[QStringLiteral("font_size")] = QString::number(scaledSystemFont(scale).pointSizeF());
+    return PengySkin::substitute(qss, values);
+}
+
+/// The transcript stylesheet, or empty to keep the built-in one. The transcript
+/// is HTML with generated CSS, so the widget stylesheet cannot reach it.
+///
+/// Tokens are substituted with the same vocabulary as skin.qss -- including the
+/// scale-derived ones, so `{{font_family}}` works in both files rather than
+/// being a token that resolves in one stylesheet and not the other.
+inline QString chatStyleSheet(const Theme& t, const QString& skinName, int scale = 100) {
+    const QString skin = PengySkin::resolve(skinName);
+    if (skin.isEmpty()) return {};
+    QString css = PengySkin::chatCss(skin);
+    if (css.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
+        css = PengySkin::bundledDefault(QStringLiteral("chat.css"));
+    if (css.isEmpty()) return {};
+    QMap<QString, QString> values = t.c;
+    values[QStringLiteral("font_family")] = scaledSystemFont(scale).family();
+    values[QStringLiteral("font_size")] = QString::number(scaledSystemFont(scale).pointSizeF());
+    values[QStringLiteral("padV")] = QString::number(scaledSize(5, scale));
+    values[QStringLiteral("padH")] = QString::number(scaledSize(10, scale));
+    return PengySkin::substitute(css, values);
+}
+
+/// The stylesheet Pengy shipped before skins existed. Used when no skin supplies
+/// one, so a build with no skins directory looks exactly as it always did.
+inline QString builtinStyleSheet(const Theme& t, int scale) {
     int padV = scaledSize(5, scale), padH = scaledSize(10, scale);
     return QString(R"(
 QMainWindow, QWidget { background-color:%1; color:%2; font-family:"%17"; font-size:%18pt; }

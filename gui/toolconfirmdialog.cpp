@@ -32,17 +32,17 @@ QDialog* buildToolConfirmDialog(QWidget* parent, const QString& toolName,
     dlg->setWindowTitle("Confirm Tool: " + toolName);
     dlg->setModal(true);
     dlg->resize(kToolConfirmDialogWidth, kToolConfirmDialogHeight);
-    dlg->setStyleSheet(appStyleSheet(theme, uiScale));
+    pengyClass(dlg, "dialog");
 
     auto* layout = new QVBoxLayout(dlg);
 
     auto* header = new QLabel(QString("Execute tool: <b>%1</b>").arg(toolName));
     header->setTextFormat(Qt::RichText);
-    header->setStyleSheet(QString("color:%1; padding:8px;").arg(theme["fg"]));
+    pengyClass(header, "pad8");
     layout->addWidget(header);
 
     auto* argsLabel = new QLabel("Arguments:");
-    argsLabel->setStyleSheet(QString("color:%1; padding:0 8px;").arg(theme["fg"]));
+    pengyClass(argsLabel, "pad-h");
     layout->addWidget(argsLabel);
 
     QString argsText = QJsonDocument(args).toJson(QJsonDocument::Indented);
@@ -54,21 +54,18 @@ QDialog* buildToolConfirmDialog(QWidget* parent, const QString& toolName,
     argsEdit->setReadOnly(true);
     argsEdit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
     argsEdit->setWordWrapMode(QTextOption::WrapAnywhere);
-    argsEdit->setStyleSheet(QString("color:%1; padding:4px;").arg(theme["fg"]));
+    pengyClass(argsEdit, "pad4");
     layout->addWidget(argsEdit, 1);
 
     auto* btnLayout = new QHBoxLayout;
     auto* execBtn = new QPushButton("Execute");
-    execBtn->setStyleSheet(buttonStyle(theme["primary"], theme["primary_fg"],
-                                       theme["primary_hover"], 18));
+    pengyClass(execBtn, "primary-button");
     auto* approveBtn = new QPushButton(QString::fromUtf8(kToolConfirmSessionApprovalText));
     approveBtn->setToolTip("Approve all future tools in this chat tab until it is closed or the app exits. "
                            "Other tabs, questions, and sudo passwords still ask.");
-    approveBtn->setStyleSheet(buttonStyle(theme["warning"], "white",
-                                          theme["warning_hover"], 14));
+    pengyClass(approveBtn, "warning-button");
     auto* cancelBtn = new QPushButton("Decline");
-    cancelBtn->setStyleSheet(buttonStyle(theme["danger"], "white",
-                                         theme["danger_hover"], 18));
+    pengyClass(cancelBtn, "danger-button");
     btnLayout->addWidget(execBtn);
     btnLayout->addWidget(approveBtn);
     btnLayout->addWidget(cancelBtn);

@@ -115,11 +115,10 @@ void InputEdit::applyTheme(const Theme& theme, int scale) {
     m_scale = scale;
     m_minH = scaledSize(40, scale);
     m_maxH = scaledSize(200, scale);
-    setStyleSheet(QString(R"(
-QTextEdit { background-color:%1; color:%2; border:1px solid %3; border-radius:8px; padding:6px 10px; }
-QTextEdit:focus { border-color:%4; }
-QTextEdit[fileDragActive="true"] { border:2px dashed %4; background-color:%5; }
-)" ).arg(theme["input_bg"], theme["input_fg"], theme["border"], theme["focus"], theme["selection"]));
+    // Class instead of an inline stylesheet. The :focus and fileDragActive rules
+    // move to skin.qss; the drag state stays a dynamic property, which is what
+    // QSS attribute selectors are for.
+    pengyClass(this, "composer");
     connect(this, &QTextEdit::textChanged, this, &InputEdit::autoSize);
     autoSize();
 }
@@ -359,21 +358,14 @@ void ChatInputWidget::applyTheme(const Theme& theme, int scale) {
     m_scale = scale;
     if (m_edit) m_edit->applyTheme(theme, scale);
     if (m_queueLabel) {
-        m_queueLabel->setStyleSheet(QString(
-            "color:%1; background:%2; border:1px solid %3; border-radius:6px; padding:3px 6px;")
-            .arg(theme["fg"], theme["selection"], theme["border"]));
+        pengyClass(m_queueLabel, "queue-strip");
     }
-    m_dropHint->setStyleSheet(QString(
-        "color:%1; background:%2; border:1px dashed %1; border-radius:6px; padding:3px;")
-        .arg(theme["focus"], theme["selection"]));
+    pengyClass(m_dropHint, "drop-hint");
     if (m_attachBtn) {
         int sz = scaledSize(36, scale);
         m_attachBtn->setFixedSize(sz, sz);
         applyPengyIcon(m_attachBtn, "attach", theme, scaledSize(18, scale));
-        m_attachBtn->setStyleSheet(QString(R"(
-QPushButton { background:transparent; color:%1; border:1px solid %2; border-radius:6px; }
-QPushButton:hover { background:%3; }
-)" ).arg(theme["fg"], theme["border"], theme["hover"]));
+        pengyClass(m_attachBtn, "attach-button");
     }
 }
 
@@ -461,7 +453,7 @@ void ChatInputWidget::onImagePasted(const QString& path) {
 
 void ChatInputWidget::addChip(const QString& path) {
     auto* chip = new QWidget;
-    chip->setStyleSheet(QString("background:%1; border:1px solid %2; border-radius:4px;").arg(m_theme["selection"], m_theme["border"]));
+    pengyClass(chip, "chip");
     auto* chipLayout = new QHBoxLayout(chip);
     chipLayout->setContentsMargins(5, 2, 3, 2);
     chipLayout->setSpacing(3);
@@ -471,16 +463,14 @@ void ChatInputWidget::addChip(const QString& path) {
     iconLabel->setPixmap(renderPengyIcon(isImageFile(path) ? "image" : "file", m_theme["fg"], 14));
     chipLayout->addWidget(iconLabel);
     auto* label = new QLabel(fname);
-    label->setStyleSheet(QString("font-size:11px; color:%1; border:none; background:transparent;").arg(m_theme["fg"]));
+    pengyClass(label, "chip-label");
     chipLayout->addWidget(label);
 
     auto* removeBtn = new QPushButton;
     removeBtn->setFixedSize(16, 16);
     removeBtn->setAccessibleName("Remove " + fname);
     applyPengyIcon(removeBtn, "close", m_theme, 10, "muted", "danger");
-    removeBtn->setStyleSheet(QString(
-        "QPushButton { background:transparent; border:none; border-radius:3px; }"
-        "QPushButton:hover { background:%2; }").arg(m_theme["muted"], m_theme["danger"]));
+    pengyClass(removeBtn, "chip-remove");
     QString pathCopy = path;
     connect(removeBtn, &QPushButton::clicked, this, [this, pathCopy, chip]() {
         removeChip(pathCopy, chip);

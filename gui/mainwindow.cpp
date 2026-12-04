@@ -126,6 +126,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     m_runtimeUiScale = m_config["ui_scale"].toInt(100);
 
+    // The skin has to be set before setupUi() builds anything: widgets are
+    // themed as they are constructed, and a widget built against the base theme
+    // would need a second pass to catch up.
+    setActiveSkin(m_config["skin"].toString("default"));
+
     setupUi();
     applyTheme();
 
@@ -241,10 +246,7 @@ void MainWindow::setupUi() {
     m_stopBtn = new QPushButton("Stop");
     m_stopBtn->setFixedHeight(scaledSize(32, m_runtimeUiScale));
     applyPengyIcon(m_stopBtn, "stop", makeTheme(m_config["theme_mode"].toString("system"), m_config["theme_accent"].toString("default")), 16, "primary_fg", "primary_fg");
-    m_stopBtn->setStyleSheet(
-        "QPushButton { background-color: #d20f39; color: white; border: none; "
-        "border-radius: 8px; padding: 4px 14px; font-weight: bold; font-size: 11pt; }"
-        "QPushButton:hover { background-color: #e64553; }");
+    pengyClass(m_stopBtn, "danger-button");
     m_stopBtn->hide();
     connect(m_stopBtn, &QPushButton::clicked, this, &MainWindow::stopWorker);
     inputLayout->addWidget(m_stopBtn);
@@ -305,9 +307,13 @@ void MainWindow::applyTheme() {
     int themeScale = m_runtimeUiScale;
     QString themeMode = m_config["theme_mode"].toString("system");
     QString themeAccent = m_config["theme_accent"].toString("default");
+    // Read the skin from config each time rather than trusting the cached value:
+    // applyTheme() is the one path every live skin change goes through, so this
+    // is where the change takes effect.
+    setActiveSkin(m_config["skin"].toString("default"));
     Theme theme = makeTheme(themeMode, themeAccent);
     qApp->setFont(scaledSystemFont(m_runtimeUiScale));
-    qApp->setStyleSheet(appStyleSheet(theme, themeScale));
+    qApp->setStyleSheet(appStyleSheet(theme, themeScale, activeSkin()));
     for (auto& session : m_openTabs)
         if (session.chatInput) session.chatInput->applyTheme(theme, themeScale);
     if (m_chatInput && m_openTabs.isEmpty()) m_chatInput->applyTheme(theme, themeScale);
@@ -319,9 +325,7 @@ void MainWindow::applyTheme() {
     }
     if (m_stopBtn) {
         m_stopBtn->setFixedHeight(scaledSize(32, themeScale));
-        m_stopBtn->setStyleSheet(QString(
-            "QPushButton { background-color:%1; color:white; border:none; border-radius:8px; padding:4px 14px; font-weight:bold; font-size:11pt; }"
-            "QPushButton:hover { background-color:%2; }").arg(theme["danger"], theme["danger_hover"]));
+        pengyClass(m_stopBtn, "danger-button");
     }
     // Re-theme all open tab chat views
     const QPair<QString, QString> identity = chatIdentity(m_config);
@@ -482,7 +486,7 @@ void MainWindow::installTabCloseButton(int index) {
     button->setFixedSize(scaledSize(22, m_runtimeUiScale), scaledSize(22, m_runtimeUiScale));
     Theme theme = makeTheme(m_config["theme_mode"].toString("system"), m_config["theme_accent"].toString("default"));
     applyPengyIcon(button, "close", theme, scaledSize(13, m_runtimeUiScale), "muted", "danger");
-    button->setStyleSheet(QString("QToolButton { background:transparent; border:none; border-radius:5px; padding:3px; } QToolButton:hover { background:%1; }").arg(theme["hover"]));
+    pengyClass(button, "close-tab");
     connect(button, &QToolButton::clicked, this, [this, button]() {
         QTabBar* bar = m_tabWidget->tabBar();
         for (int i = 0; i < m_tabWidget->count(); ++i)
@@ -1636,7 +1640,7 @@ void MainWindow::handleQuestionRequest(TabSession* session) {
 
     QVBoxLayout* layout = new QVBoxLayout(&dlg);
     QLabel* header = new QLabel("The assistant needs your input:");
-    header->setStyleSheet(QString("color:%1; font-weight:bold; padding:4px;").arg(theme["fg"]));
+    pengyClass(header, "bold-pad4");
     layout->addWidget(header);
 
     QVector<QButtonGroup*> groups;
@@ -1653,11 +1657,7 @@ void MainWindow::handleQuestionRequest(TabSession* session) {
         QJsonArray opts = q["options"].toArray();
 
         QGroupBox* gb = new QGroupBox(headerText);
-        gb->setStyleSheet(QString(
-            "QGroupBox { color:%1; font-weight:bold; border:1px solid %2; "
-            "border-radius:6px; margin-top:8px; padding:12px 8px 8px 8px; } "
-            "QGroupBox::title { subcontrol-origin:margin; left:10px; padding:0 4px; }")
-            .arg(theme["primary"], theme["border_soft"]));
+        pengyClass(gb, "question-group");
         QVBoxLayout* gl = new QVBoxLayout(gb);
         QLabel* qLabel = new QLabel(questionText);
         qLabel->setWordWrap(true);
@@ -1682,15 +1682,9 @@ void MainWindow::handleQuestionRequest(TabSession* session) {
 
     QHBoxLayout* btnL = new QHBoxLayout;
     QPushButton* submit = new QPushButton("Submit Answers");
-    submit->setStyleSheet(QString(
-        "QPushButton{background-color:%1;color:%2;border:none;border-radius:6px;"
-        "padding:8px 24px;font-weight:bold;}")
-        .arg(theme["primary"], theme["primary_fg"]));
+    pengyClass(submit, "primary-button");
     QPushButton* cancel = new QPushButton("Cancel");
-    cancel->setStyleSheet(QString(
-        "QPushButton{background-color:%1;color:white;border:none;border-radius:6px;"
-        "padding:8px 24px;font-weight:bold;}")
-        .arg(theme["danger"]));
+    pengyClass(cancel, "danger-button");
     btnL->addWidget(submit);
     btnL->addWidget(cancel);
     layout->addLayout(btnL);

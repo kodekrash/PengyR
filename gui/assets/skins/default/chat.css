@@ -1,0 +1,48 @@
+/* Pengy chat transcript stylesheet (default skin).
+ *
+ * The transcript is HTML rendered inside a QTextBrowser, so it is styled by CSS
+ * rather than by the widget stylesheet in skin.qss -- which is why a skin has
+ * this second file. Same colour tokens as skin.qss, same substitution.
+ *
+ * Qt's rich-text CSS is a subset of the real thing: text tables and table cells
+ * honour borders, block elements do not, and there are no descendant selectors.
+ * A rule that seems to do nothing is usually one of those two limits.
+ */
+
+body { background-color:{{bg}}; color:{{fg}}; font-family:"{{font_family}}"; }
+
+/* One exchange. The boundary between two turns is an <hr>, because Qt ignores
+   border-top on a block element. */
+.turn { margin: 0 0 4px 0; }
+.turn-rule { border:none; border-top:1px solid {{border_soft}}; margin:10px 0; }
+
+/* Role label and its timestamp. Flat classes only -- .role-header td never
+   matches, Qt has no descendant selectors. */
+.role-header { margin:8px 0 2px 0; }
+.role-cell { border:0; padding:0; }
+.role-label { font-weight:bold; font-size:0.9em; }
+.role-time { color:{{muted}}; font-size:0.8em; }
+.role-user .role-label { color:{{user_label}}; }
+.role-assistant .role-label { color:{{assistant_label}}; }
+
+/* Message bodies */
+.user-text { color:{{fg}}; }
+.assistant-text { color:{{fg}}; }
+code, pre { background-color:{{code_bg}}; color:{{code_fg}}; }
+pre { padding:6px; border-radius:4px; }
+
+/* Reasoning, notices and errors each have their own surface in the theme, so a
+   skin can restyle them without touching the transcript code. */
+.reasoning { background-color:{{reasoning_bg}}; border:1px solid {{reasoning_border}}; color:{{reasoning_fg}}; padding:6px; border-radius:4px; }
+.notice { background-color:{{notice_bg}}; border:1px solid {{notice_border}}; color:{{notice_fg}}; padding:6px; border-radius:4px; }
+.error { background-color:{{error_bg}}; border:1px solid {{error_border}}; color:{{error_fg}}; padding:6px; border-radius:4px; }
+
+/* Tool calls and their results */
+.tool-card { background-color:{{tool_bg}}; border:1px solid {{border_soft}}; border-radius:4px; padding:6px; }
+.tool-args { background-color:{{tool_arg_bg}}; color:{{fg}}; }
+
+/* Syntax highlighting inside fenced code blocks */
+.kw { color:{{syntax_keyword}}; }
+.st { color:{{syntax_string}}; }
+.cm { color:{{syntax_comment}}; }
+.nu { color:{{syntax_number}}; }

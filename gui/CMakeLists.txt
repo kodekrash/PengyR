@@ -316,4 +316,14 @@ if(PENGY_BUILD_TESTS)
     )
   endif()
   add_test(NAME pengy_window_geometry_test COMMAND pengy_window_geometry_test)
+
+  # Skins: the loader and what a skin can reach. Needs resources.qrc for the
+  # bundled default, and no window for all but the last case.
+  add_executable(pengy_skins_test tests/test_skins.cpp resources.qrc)
+  target_compile_definitions(pengy_skins_test PRIVATE PENGY_UNIT_TEST)
+  # The generated .moc lives in the build tree; without this the test's own
+  # #include "test_skins.moc" cannot be found.
+  target_include_directories(pengy_skins_test PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+  target_link_libraries(pengy_skins_test PRIVATE Qt6::Core Qt6::Widgets Qt6::Svg Qt6::Test)
+  add_test(NAME pengy_skins_test COMMAND pengy_skins_test)
 endif()
