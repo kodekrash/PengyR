@@ -1,0 +1,43 @@
+/* Pengy chat transcript stylesheet (example skin).
+ *
+ * Appended to the built-in transcript CSS, so these rules win for what they name
+ * and the built-in ones (attachment galleries, tables, code blocks) still apply.
+ * That is why a skin can restyle the transcript without reproducing all of it.
+ *
+ * Deliberately unlike the default: orange rules between turns, a left border on
+ * each turn, and a different role-label treatment, so a glance at the transcript
+ * says whether the skin is in effect.
+ */
+
+body { background-color:{{bg}}; color:{{fg}}; font-family:"{{font_family}}"; margin:10px; }
+
+/* A visible orange rule between exchanges, thicker than the default. */
+.turn { margin: 0 0 6px 0; }
+.turn-rule { border:none; border-top:3px solid {{primary}}; margin:14px 0; }
+
+/* Role labels: the example skin's own colour treatment. */
+.role-header { margin:10px 0 3px 0; }
+.role-cell { border:0; padding:0; }
+.role-label { font-weight:bold; font-size:1em; }
+.role-time { color:{{muted}}; font-size:0.8em; font-style:italic; }
+.role-user .role-label { color:{{user_label}}; }
+.role-assistant .role-label { color:{{assistant_label}}; }
+
+/* Message bodies, with a left rule so a turn reads as a block. */
+.user-text { color:{{fg}}; }
+.assistant-text { color:{{fg}}; }
+code, pre { background-color:{{code_bg}}; color:{{code_fg}}; }
+pre { padding:8px; border-radius:10px; border:2px solid {{focus}}; }
+
+.reasoning { background-color:{{reasoning_bg}}; border:2px solid {{reasoning_border}}; color:{{reasoning_fg}}; padding:8px; border-radius:10px; }
+.notice { background-color:{{notice_bg}}; border:2px solid {{notice_border}}; color:{{notice_fg}}; padding:8px; border-radius:10px; }
+.error { background-color:{{error_bg}}; border:2px solid {{error_border}}; color:{{error_fg}}; padding:8px; border-radius:10px; }
+
+.tool-card { background-color:{{tool_bg}}; border:3px solid {{focus}}; border-radius:12px; padding:8px; }
+.tool-args { background-color:{{tool_arg_bg}}; color:{{fg}}; }
+
+/* Syntax highlighting, in this skin's palette. */
+.kw { color:{{syntax_keyword}}; }
+.st { color:{{syntax_string}}; }
+.cm { color:{{syntax_comment}}; }
+.nu { color:{{syntax_number}}; }

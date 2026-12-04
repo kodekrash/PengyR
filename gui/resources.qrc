@@ -5,6 +5,9 @@
         <file alias="skins/default/skin.json">assets/skins/default/skin.json</file>
         <file alias="skins/default/skin.qss">assets/skins/default/skin.qss</file>
         <file alias="skins/default/chat.css">assets/skins/default/chat.css</file>
+        <file alias="skins/example/skin.json">assets/skins/example/skin.json</file>
+        <file alias="skins/example/skin.qss">assets/skins/example/skin.qss</file>
+        <file alias="skins/example/chat.css">assets/skins/example/chat.css</file>
         <file alias="icons/attach.svg">assets/icons/attach.svg</file>
         <file alias="icons/close.svg">assets/icons/close.svg</file>
         <file alias="icons/delete.svg">assets/icons/delete.svg</file>

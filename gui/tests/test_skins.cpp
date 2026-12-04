@@ -63,6 +63,35 @@ private slots:
         QVERIFY(!PengySkin::skinPath("my-skin").isEmpty());
     }
 
+    /// The two shipped skins are both available, and both are obviously
+    /// different from each other -- which is the point of shipping two.
+    void theBundledSkinsAreBothAvailable() {
+        QVERIFY(PengySkin::exists("default"));
+        QVERIFY(PengySkin::exists("example"));
+        QVERIFY2(PengySkin::available().contains("default"), "default is listed");
+        QVERIFY2(PengySkin::available().contains("example"), "example is listed");
+
+        // The example must not be a recolour of the default: if the two stylesheets
+        // were similar, "is the skin applied?" would be unanswerable by looking.
+        const QString a = PengySkin::widgetQss("default");
+        const QString b = PengySkin::widgetQss("example");
+        QVERIFY2(!a.isEmpty() && !b.isEmpty(), "both have a stylesheet");
+        QVERIFY2(a != b, "the example skin is a different stylesheet");
+        QVERIFY2(!b.contains("border-radius:8px"),
+                 "the example does not share the default's radii");
+    }
+
+    /// A user skin with a bundled skin's name wins, so shipping a skin never
+    /// takes the name away from someone who already has it.
+    void aDiskSkinShadowsABundledOne() {
+        TempSkin mine("example");
+        mine.write("skin.json", OC + "\"bg\":\"#010203\"" + CC);
+        const QMap<QString, QString> colors = PengySkin::readColors("example");
+        QCOMPARE(colors.value("bg"), QString("#010203"));
+        // And it appears once in the list, not twice.
+        QCOMPARE(PengySkin::available().count("example"), 1);
+    }
+
     /// An unknown or unset skin falls back to the default rather than to
     /// nothing: a deleted skin must not leave the user with an unstyled window.
     void unknownSkinsFallBackToTheDefault() {
@@ -175,14 +204,13 @@ private slots:
         const QString css = chatStyleSheet(makeTheme("dark", "default", "test-chatcss"), "test-chatcss");
         QVERIFY2(css.contains("#0a0a0a"), "the transcript stylesheet resolved its token");
 
-        // An empty name resolves to the default skin, which does ship a
-        // transcript stylesheet -- so this is not empty, and that is correct:
-        // "no skin configured" and "the default skin" are the same look.
-        QVERIFY2(!chatStyleSheet(makeTheme("dark", "default"), "").isEmpty(),
-                 "the default skin provides a transcript stylesheet");
-        // And it resolved its tokens rather than emitting them raw.
-        QVERIFY2(!chatStyleSheet(makeTheme("dark", "default"), "").contains(OB),
-                 "the default transcript stylesheet has no unresolved tokens");
+        // Both bundled skins ship a transcript stylesheet, and neither leaves a
+        // token unresolved.
+        for (const QString& name : {"default", "example"}) {
+            const QString css = chatStyleSheet(makeTheme("dark", "default"), name);
+            QVERIFY2(!css.isEmpty(), qPrintable(name + " has a transcript stylesheet"));
+            QVERIFY2(!css.contains(OB), qPrintable(name + " has no unresolved tokens"));
+        }
     }
 
     /// The default skin is a usable starting point: it is the shipped look, so

@@ -49,29 +49,65 @@ inline QString skinPath(const QString& name) {
     return skinsDir() + "/" + name;
 }
 
-/// The skins present on disk, alphabetically. The built-in default is not
-/// included: it is compiled in and always available, so listing it here would
-/// imply it can be deleted.
+/// The skins that ship inside the binary. They are always available -- with no
+/// skins directory, on a fresh install, in a throw-away --config-dir -- and they
+/// are read through exactly the same code path as a skin on disk, so there is one
+/// implementation rather than two.
+///
+/// `default` is the shipped look. `example` exists to be obviously different: a
+/// skin that looked like the default would make "is it working?" unanswerable.
+inline QStringList bundledNames() {
+    return {QStringLiteral("default"), QStringLiteral("example")};
+}
+
+inline bool isBundled(const QString& name) {
+    return bundledNames().contains(name);
+}
+
+/// Read a file from a bundled skin. Empty when absent, same as on disk.
+inline QString bundledFile(const QString& skinName, const QString& fileName) {
+    if (!isBundled(skinName)) return {};
+    QFile f(QStringLiteral(":/skins/") + skinName + QLatin1Char('/') + fileName);
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    return QString::fromUtf8(f.readAll());
+}
+
+/// The built-in default skin's files. Kept as a name for the common case.
+inline QString bundledDefault(const QString& fileName) {
+    return bundledFile(QStringLiteral("default"), fileName);
+}
+
+/// The skins selectable: the bundled ones plus anything on disk, alphabetically,
+/// bundled first so the two shipped ones lead the list.
 inline QStringList available() {
+    QStringList names = bundledNames();
     QDir dir(skinsDir());
-    if (!dir.exists()) return {};
-    QStringList names;
-    for (const QFileInfo& info : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot))
-        if (QFileInfo(info.absoluteFilePath() + "/skin.json").exists()
-            || QFileInfo(info.absoluteFilePath() + "/skin.qss").exists())
-            names << info.fileName();
-    names.sort();
+    if (dir.exists()) {
+        for (const QFileInfo& info : dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            const QString name = info.fileName();
+            if (names.contains(name)) continue;   // a disk skin shadows a bundled one
+            if (QFileInfo(info.absoluteFilePath() + "/skin.json").exists()
+                || QFileInfo(info.absoluteFilePath() + "/skin.qss").exists())
+                names << name;
+        }
+    }
+    // bundledNames() is already in order; sort only the disk ones onto the end.
+    QStringList extra = names.mid(bundledNames().size());
+    extra.sort();
+    names = bundledNames() + extra;
     return names;
 }
 
-/// Read a file from a skin directory. Empty when absent -- every skin file is
-/// optional, so a missing one is a normal answer rather than an error.
+/// Read a file from a skin: from disk first, then from the bundle. A user skin
+/// with the same name as a bundled one wins, so shipping a skin never takes the
+/// name away from someone who already has it.
 inline QString readSkinFile(const QString& name, const QString& fileName) {
     const QString dir = skinPath(name);
-    if (dir.isEmpty()) return {};
-    QFile f(dir + "/" + fileName);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    return QString::fromUtf8(f.readAll());
+    if (!dir.isEmpty()) {
+        QFile f(dir + "/" + fileName);
+        if (f.open(QIODevice::ReadOnly)) return QString::fromUtf8(f.readAll());
+    }
+    return bundledFile(name, fileName);
 }
 
 /// Read colours from an arbitrary file (used for the bundled default, which is
@@ -113,10 +149,10 @@ inline QString chatCss(const QString& name) {
     return readSkinFile(name, "chat.css");
 }
 
-/// Whether a skin exists on disk. Used to reject a stale name from config rather
-/// than rendering an empty UI when someone deletes a skin they were using.
+/// Whether a skin is usable: on disk, or one of the bundled ones.
 inline bool exists(const QString& name) {
     if (name.isEmpty()) return false;
+    if (isBundled(name)) return true;
     const QString dir = skinPath(name);
     if (dir.isEmpty() || !QDir(dir).exists()) return false;
     return QFileInfo(dir + "/skin.json").exists() || QFileInfo(dir + "/skin.qss").exists();
@@ -160,16 +196,5 @@ inline QString substitute(const QString& text, const QMap<QString, QString>& val
     return out;
 }
 
-/// The built-in default skin's files, compiled into the binary.
-///
-/// The default has to exist even with no skins directory -- a fresh install, a
-/// throw-away --config-dir, a user who deleted it -- so it cannot come from disk
-/// alone. It is read from the resource bundle and treated exactly like a skin on
-/// disk, which is what keeps one code path rather than two.
-inline QString bundledDefault(const QString& fileName) {
-    QFile f(QStringLiteral(":/skins/default/") + fileName);
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    return QString::fromUtf8(f.readAll());
-}
 
 }  // namespace PengySkin

@@ -1,0 +1,114 @@
+/* Pengy skin stylesheet (example skin).
+ *
+ * Deliberately unlike the default: chunky 3px accent borders, 16px radii, a
+ * warmer palette, uppercase-ish weight on buttons. If the app looks like this,
+ * skins are working. If it looks like Pengy normally looks, they are not.
+ *
+ * {{name}} is replaced with that colour from skin.json, or the base theme when
+ * the skin does not set it. {{padV}}, {{padH}}, {{font_family}} and {{font_size}}
+ * come from the UI scale. An unknown token is left as-is so a typo is visible
+ * rather than silently dropping a declaration.
+ *
+ * Anything Qt's stylesheet language can express is fair game -- radii, borders,
+ * padding, fonts, gradients, images. Layout is not: a skin cannot move the
+ * sidebar or reorder tabs.
+ */
+
+QMainWindow, QWidget { background-color:{{bg}}; color:{{fg}}; font-family:"{{font_family}}"; font-size:{{font_size}}pt; }
+QSplitter::handle { background-color:{{primary}}; }
+QFrame { color:{{fg}}; border-color:{{border}}; }
+QLabel { color:{{fg}}; }
+
+/* Chunky and orange. */
+QPushButton { background-color:{{panel_2}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:16px; padding:{{padV}}px {{padH}}px; font-weight:bold; }
+QPushButton:hover { background-color:{{primary}}; color:{{primary_fg}}; border-color:{{primary_hover}}; }
+QPushButton:pressed { background-color:{{primary_hover}}; color:{{primary_fg}}; }
+QPushButton:disabled { color:{{muted}}; background-color:{{panel}}; border-color:{{border_soft}}; }
+
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QComboBox { background-color:{{input_bg}}; color:{{input_fg}}; border:3px solid {{focus}}; border-radius:14px; padding:6px 10px; selection-background-color:{{primary}}; selection-color:{{primary_fg}}; }
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus { border-color:{{primary}}; }
+
+QDialog { background-color:{{bg}}; color:{{fg}}; }
+QMenu { background-color:{{panel}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:10px; }
+QMenu::item:selected { background-color:{{primary}}; color:{{primary_fg}}; }
+
+/* Tabs: a bold filled block for the selected one, so it is unmistakable. */
+QTabWidget::pane { background-color:{{bg}}; border:3px solid {{primary}}; border-radius:10px; top:-3px; }
+QTabWidget::tab-bar { alignment:left; }
+QTabBar::tab { background-color:{{panel}}; color:{{muted}}; border:3px solid {{primary}}; border-bottom:none; border-top-left-radius:14px; border-top-right-radius:14px; padding:8px 18px; margin-right:4px; font-weight:bold; }
+QTabBar::tab:selected { background-color:{{primary}}; color:{{primary_fg}}; }
+QTabBar::tab:hover { background-color:{{primary_hover}}; color:{{primary_fg}}; }
+QTabBar::tab:!selected { color:{{muted}}; }
+
+QListWidget { background-color:{{panel}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:14px; outline:none; }
+QListWidget::item { color:{{fg}}; padding:8px; border-radius:10px; }
+QListWidget::item:selected { background-color:{{primary}}; color:{{primary_fg}}; }
+QListWidget::item:hover { background-color:{{hover}}; }
+
+/* ── Skin-addressable classes ───────────────────────────────────────
+ * Every class the app sets. Restyle any of these to change that part of the UI;
+ * this skin restyles all of them so a missing one would be obvious. */
+QLabel[pengyClass="muted"] { color:{{muted}}; font-style:italic; }
+QLabel[pengyClass="muted-italic"] { color:{{muted}}; font-style:italic; }
+QLabel[pengyClass="muted-small"] { color:{{muted}}; font-size:9pt; font-style:italic; }
+QLabel[pengyClass="bold"] { color:{{primary}}; font-weight:bold; font-size:1.1em; }
+QLabel[pengyClass="body"] { color:{{fg}}; }
+QLabel[pengyClass="hint"] { color:{{muted}}; font-size:11px; font-style:italic; border:none; background:transparent; }
+QLabel[pengyClass="transparent"] { color:{{fg}}; background:transparent; }
+QLabel[pengyClass="pad8"] { color:{{primary}}; font-weight:bold; padding:8px; }
+QLabel[pengyClass="pad4"] { color:{{fg}}; padding:4px; }
+QLabel[pengyClass="pad-h"] { color:{{muted}}; padding:0 8px; }
+QLabel[pengyClass="bold-pad4"] { color:{{primary}}; font-weight:bold; padding:4px; }
+QLabel[pengyClass="status-text"] { color:{{muted}}; padding:28px; font-style:italic; }
+QLabel[pengyClass="chip-label"] { color:{{fg}}; font-size:11px; border:none; background:transparent; }
+QLabel[pengyClass="dialog-title"] { font-size:18pt; font-weight:bold; color:{{primary}}; }
+
+QWidget[pengyClass="panel-bg"] { background-color:{{panel}}; color:{{fg}}; }
+QWidget[pengyClass="chip"] { background:{{primary}}; border:2px solid {{primary_hover}}; border-radius:10px; }
+QWidget[pengyClass="tool-card"] { background-color:{{tool_bg}}; border:3px solid {{focus}}; border-radius:12px; }
+QWidget[pengyClass="sidebar"] { background-color:{{panel}}; color:{{fg}}; }
+QWidget[pengyClass="sidebar"] QFrame { border-color:{{primary}}; }
+QWidget[pengyClass="dialog"] { background-color:{{bg}}; color:{{fg}}; }
+QWidget[pengyClass="dialog"] QLabel { color:{{fg}}; }
+QWidget[pengyClass="dialog"] QListWidget { background-color:{{panel}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:12px; }
+QWidget[pengyClass="dialog"] QLineEdit, QWidget[pengyClass="dialog"] QPlainTextEdit { background-color:{{input_bg}}; color:{{input_fg}}; border:3px solid {{focus}}; border-radius:12px; padding:6px; selection-background-color:{{primary}}; selection-color:{{primary_fg}}; }
+
+QTextEdit[pengyClass="composer"] { background-color:{{input_bg}}; color:{{input_fg}}; border:3px solid {{focus}}; border-radius:16px; padding:8px 12px; }
+QTextEdit[pengyClass="composer"]:focus { border-color:{{primary}}; }
+QTextEdit[pengyClass="composer"][fileDragActive="true"] { border:3px dashed {{primary}}; background-color:{{selection}}; }
+QTextBrowser[pengyClass="transcript"] { background-color:{{bg}}; color:{{fg}}; border:none; padding:0; }
+
+QLabel[pengyClass="queue-strip"] { color:{{primary_fg}}; background:{{primary}}; border:2px solid {{primary_hover}}; border-radius:10px; padding:4px 8px; }
+QLabel[pengyClass="drop-hint"] { color:{{primary_fg}}; background:{{primary}}; border:3px dashed {{primary_fg}}; border-radius:12px; padding:4px; }
+
+QPushButton[pengyClass="attach-button"] { background:{{panel_2}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:12px; }
+QPushButton[pengyClass="attach-button"]:hover { background:{{primary}}; color:{{primary_fg}}; }
+QPushButton[pengyClass="chip-remove"] { background:transparent; border:none; border-radius:3px; color:{{primary_fg}}; }
+QPushButton[pengyClass="chip-remove"]:hover { background:{{danger}}; color:white; }
+QPushButton[pengyClass="danger-button"] { background-color:{{danger}}; color:white; border:3px solid {{danger_hover}}; border-radius:16px; padding:6px 18px; font-weight:bold; }
+QPushButton[pengyClass="danger-button"]:hover { background-color:{{danger_hover}}; }
+QPushButton[pengyClass="primary-button"] { background-color:{{primary}}; color:{{primary_fg}}; border:3px solid {{primary_hover}}; border-radius:16px; padding:10px 28px; font-weight:bold; }
+QPushButton[pengyClass="primary-button"]:hover { background-color:{{primary_hover}}; }
+QPushButton[pengyClass="warning-button"] { background-color:{{warning}}; color:{{primary_fg}}; border:3px solid {{warning_hover}}; border-radius:16px; padding:10px 18px; font-weight:bold; }
+QPushButton[pengyClass="warning-button"]:hover { background-color:{{warning_hover}}; }
+QPushButton[pengyClass="row-button"] { background-color:transparent; color:{{muted}}; border:2px solid transparent; border-radius:10px; font-size:14px; padding:0px; }
+QPushButton[pengyClass="row-button"]:hover { background-color:{{primary}}; color:{{primary_fg}}; border-color:{{primary_hover}}; }
+QPushButton[pengyClass="close-tab"] { background:transparent; border:2px solid transparent; border-radius:10px; padding:3px; }
+QPushButton[pengyClass="close-tab"]:hover { background:{{danger}}; border-color:{{danger_hover}}; }
+QPushButton[pengyClass="skill-button"] { background-color:transparent; border:2px solid transparent; border-radius:10px; }
+QPushButton[pengyClass="skill-button"][lit="true"] { background-color:{{primary}}; color:{{primary_fg}}; border:3px solid {{primary_hover}}; font-weight:bold; }
+QPushButton[pengyClass="skill-button"][lit="true"]:hover { background-color:{{primary_hover}}; }
+QPushButton[pengyClass="skill-button"][lit="true"]:pressed { background-color:{{primary_hover}}; }
+QPushButton[pengyClass="skill-button"][lit="true"]:disabled { background-color:{{panel}}; color:{{muted}}; border:3px solid {{border_soft}}; font-weight:normal; }
+
+QGroupBox[pengyClass="question-group"] { color:{{primary}}; font-weight:bold; border:3px solid {{primary}}; border-radius:14px; margin-top:10px; padding:14px 10px 10px 10px; }
+QGroupBox[pengyClass="question-group"]::title { subcontrol-origin:margin; left:12px; padding:0 6px; }
+
+QListWidget[pengyClass="chat-list"] { background-color:{{panel}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:14px; outline:none; }
+QListWidget[pengyClass="chat-list"]::item { color:{{fg}}; padding:6px; border-radius:10px; }
+QListWidget[pengyClass="chat-list"]::item:selected { background-color:{{primary}}; color:{{primary_fg}}; }
+QListWidget[pengyClass="chat-list"]::item:hover { background-color:{{hover}}; }
+QListWidget[pengyClass="result-list"] { background-color:{{panel}}; color:{{fg}}; border:3px solid {{primary}}; border-radius:14px; outline:none; }
+QListWidget[pengyClass="result-list"]::item { color:{{fg}}; padding:6px; border-radius:10px; }
+QListWidget[pengyClass="result-list"]::item:selected { background-color:{{primary}}; color:{{primary_fg}}; }
+QListWidget[pengyClass="result-list"]::item:hover { background-color:{{hover}}; }

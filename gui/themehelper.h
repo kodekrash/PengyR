@@ -90,8 +90,6 @@ inline Theme makeTheme(const QString& mode, const QString& accent, const QString
     const QString skin = PengySkin::resolve(skinName);
     if (skin.isEmpty()) return t;
     QMap<QString, QString> colors = PengySkin::readColors(skin);
-    if (colors.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
-        colors = PengySkin::readColorsFrom(QStringLiteral(":/skins/default/skin.json"));
     for (auto it = colors.constBegin(); it != colors.constEnd(); ++it)
         t.c[it.key()] = it.value();
     return t;
@@ -186,9 +184,9 @@ inline QString appStyleSheet(const Theme& t, int scale, const QString& skinName 
     const QString skin = PengySkin::resolve(skinName);
     if (skin.isEmpty()) return builtinStyleSheet(t, scale);
 
+    // readSkinFile() already falls through to the bundle, so a bundled skin needs
+    // no special case here.
     QString qss = PengySkin::widgetQss(skin);
-    if (qss.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
-        qss = PengySkin::bundledDefault(QStringLiteral("skin.qss"));
     if (qss.isEmpty()) return builtinStyleSheet(t, scale);
 
     // Tokens: every theme key by name, plus the values that come from the UI
@@ -213,8 +211,6 @@ inline QString chatStyleSheet(const Theme& t, const QString& skinName, int scale
     const QString skin = PengySkin::resolve(skinName);
     if (skin.isEmpty()) return {};
     QString css = PengySkin::chatCss(skin);
-    if (css.isEmpty() && skin == QLatin1String(PengySkin::kDefaultName))
-        css = PengySkin::bundledDefault(QStringLiteral("chat.css"));
     if (css.isEmpty()) return {};
     QMap<QString, QString> values = t.c;
     values[QStringLiteral("font_family")] = scaledSystemFont(scale).family();
