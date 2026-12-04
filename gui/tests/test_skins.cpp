@@ -63,21 +63,23 @@ private slots:
         QVERIFY(!PengySkin::skinPath("my-skin").isEmpty());
     }
 
-    /// The two shipped skins are both available, and both are obviously
-    /// different from each other -- which is the point of shipping two.
-    void theBundledSkinsAreBothAvailable() {
-        QVERIFY(PengySkin::exists("default"));
-        QVERIFY(PengySkin::exists("example"));
-        QVERIFY2(PengySkin::available().contains("default"), "default is listed");
-        QVERIFY2(PengySkin::available().contains("example"), "example is listed");
+    /// The three shipped skins are all available, and they are genuinely
+    /// different from each other -- which is the point of shipping three.
+    void theBundledSkinsAreAllAvailable() {
+        for (const QString& name : {"default", "latte", "example"}) {
+            QVERIFY2(PengySkin::exists(name), qPrintable(name + " exists"));
+            QVERIFY2(PengySkin::available().contains(name), qPrintable(name + " is listed"));
+            QVERIFY2(!PengySkin::widgetQss(name).isEmpty(), qPrintable(name + " has a stylesheet"));
+        }
 
-        // The example must not be a recolour of the default: if the two stylesheets
-        // were similar, "is the skin applied?" would be unanswerable by looking.
-        const QString a = PengySkin::widgetQss("default");
-        const QString b = PengySkin::widgetQss("example");
-        QVERIFY2(!a.isEmpty() && !b.isEmpty(), "both have a stylesheet");
-        QVERIFY2(a != b, "the example skin is a different stylesheet");
-        QVERIFY2(!b.contains("border-radius:8px"),
+        // No two of them may converge. `example` exists so "is the skin applied?"
+        // is answerable by looking, and `latte` exists so the light look is not a
+        // hand-made approximation -- a future edit quietly turning either into a
+        // recolour of `default` would defeat both.
+        const QString d = PengySkin::widgetQss("default");
+        QVERIFY2(PengySkin::widgetQss("latte") != d, "latte is its own stylesheet");
+        QVERIFY2(PengySkin::widgetQss("example") != d, "example is its own stylesheet");
+        QVERIFY2(!PengySkin::widgetQss("example").contains("border-radius:8px"),
                  "the example does not share the default's radii");
     }
 
@@ -204,9 +206,9 @@ private slots:
         const QString css = chatStyleSheet(makeTheme("dark", "default", "test-chatcss"), "test-chatcss");
         QVERIFY2(css.contains("#0a0a0a"), "the transcript stylesheet resolved its token");
 
-        // Both bundled skins ship a transcript stylesheet, and neither leaves a
+        // Every bundled skin ships a transcript stylesheet, and none leaves a
         // token unresolved.
-        for (const QString& name : {"default", "example"}) {
+        for (const QString& name : {"default", "latte", "example"}) {
             const QString css = chatStyleSheet(makeTheme("dark", "default"), name);
             QVERIFY2(!css.isEmpty(), qPrintable(name + " has a transcript stylesheet"));
             QVERIFY2(!css.contains(OB), qPrintable(name + " has no unresolved tokens"));

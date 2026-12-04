@@ -369,4 +369,45 @@ if(PENGY_BUILD_TESTS)
     )
   endif()
   add_test(NAME pengy_skin_live_switch_test COMMAND pengy_skin_live_switch_test)
+
+  # Screenshot harness for the docs: renders the real window under a skin.
+  # Built only when tests are on, so it is not part of a normal build.
+  add_executable(pengy_skin_shot EXCLUDE_FROM_ALL
+    tools/skin_shot.cpp
+    mainwindow.cpp toolconfirmdialog.cpp chathistory.cpp chatview.cpp
+    chatinput.cpp chatworker.cpp settingsdialog.cpp tasksdialog.cpp
+    editchatdialog.cpp bulkrename.cpp chattitle_ffi.cpp chatsearch_ffi.cpp
+    resources.qrc
+  )
+  target_include_directories(pengy_skin_shot PRIVATE ${CMAKE_SOURCE_DIR})
+  if(PENGY_RUST_STATIC)
+    if(WIN32)
+      target_link_libraries(pengy_skin_shot PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg
+        ${PENGY_CORE_LIB}
+        ws2_32 userenv ntdll bcrypt advapi32
+      )
+    elseif(APPLE)
+      target_link_libraries(pengy_skin_shot PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg
+        ${PENGY_CORE_LIB}
+        "${OPENSSL_ROOT_DIR}/lib/libssl.dylib"
+        "${OPENSSL_ROOT_DIR}/lib/libcrypto.dylib"
+        "-framework Security" "-framework CoreFoundation" "-framework SystemConfiguration"
+        pthread dl
+      )
+    else()
+      target_link_libraries(pengy_skin_shot PRIVATE
+        Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg
+        ${PENGY_CORE_LIB}
+        OpenSSL::SSL OpenSSL::Crypto
+        pthread dl m
+      )
+    endif()
+  else()
+    target_link_libraries(pengy_skin_shot PRIVATE
+      Qt6::Core Qt6::Widgets Qt6::Network Qt6::Svg
+      ${PENGY_CORE_LIB}
+    )
+  endif()
 endif()

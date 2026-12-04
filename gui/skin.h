@@ -54,10 +54,13 @@ inline QString skinPath(const QString& name) {
 /// are read through exactly the same code path as a skin on disk, so there is one
 /// implementation rather than two.
 ///
-/// `default` is the shipped look. `example` exists to be obviously different: a
-/// skin that looked like the default would make "is it working?" unanswerable.
+/// Three, for three purposes: `default` is the shipped look; `latte` is the same
+/// design in its light counterpart, so switching between them reads as day and
+/// night rather than as two unrelated applications; `example` is deliberately
+/// ugly, because a skin that resembled the default would make "is it working?"
+/// unanswerable by looking.
 inline QStringList bundledNames() {
-    return {QStringLiteral("default"), QStringLiteral("example")};
+    return {QStringLiteral("default"), QStringLiteral("latte"), QStringLiteral("example")};
 }
 
 inline bool isBundled(const QString& name) {

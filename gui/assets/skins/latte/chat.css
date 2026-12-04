@@ -1,0 +1,40 @@
+/* Pengy chat transcript stylesheet (Latte).
+ *
+ * Appended to the built-in transcript CSS, so these rules win for what they name
+ * and the built-in ones (attachment galleries, tables, code blocks) still apply.
+ * That is why a skin can restyle the transcript without reproducing all of it.
+ *
+ * On a light background a hairline between turns is easy to miss, so the rule is
+ * a soft two-tone band rather than a single dark line.
+ */
+
+body { background-color:{{bg}}; color:{{fg}}; font-family:"{{font_family}}"; margin:10px; }
+
+.turn { margin: 0 0 4px 0; }
+.turn-rule { border:none; border-top:2px solid {{border_soft}}; margin:12px 0; }
+
+.role-header { margin:9px 0 2px 0; }
+.role-cell { border:0; padding:0; }
+.role-label { font-weight:600; font-size:0.95em; }
+.role-time { color:{{muted}}; font-size:0.8em; }
+.role-user .role-label { color:{{user_label}}; }
+.role-assistant .role-label { color:{{assistant_label}}; }
+
+.user-text { color:{{fg}}; }
+.assistant-text { color:{{fg}}; }
+code, pre { background-color:{{code_bg}}; color:{{code_fg}}; }
+pre { padding:8px; border-radius:8px; border:1px solid {{border_soft}}; }
+
+.reasoning { background-color:{{reasoning_bg}}; border:1px solid {{reasoning_border}}; color:{{reasoning_fg}}; padding:7px; border-radius:7px; }
+.notice { background-color:{{notice_bg}}; border:1px solid {{notice_border}}; color:{{notice_fg}}; padding:7px; border-radius:7px; }
+.error { background-color:{{error_bg}}; border:1px solid {{error_border}}; color:{{error_fg}}; padding:7px; border-radius:7px; }
+
+/* A tool card is marked with a left rule in the assistant colour, so it reads as
+   part of the turn that produced it. */
+.tool-card { background-color:{{tool_bg}}; border:1px solid {{border_soft}}; border-left:3px solid {{assistant_label}}; border-radius:6px; padding:7px; }
+.tool-args { background-color:{{tool_arg_bg}}; color:{{fg}}; }
+
+.kw { color:{{syntax_keyword}}; }
+.st { color:{{syntax_string}}; }
+.cm { color:{{syntax_comment}}; }
+.nu { color:{{syntax_number}}; }
