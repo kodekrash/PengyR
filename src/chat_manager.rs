@@ -75,7 +75,7 @@ pub struct ChatMessage {
 /// chat file, not the transcript body, so an existing chat keeps its messages
 /// and simply has no timestamps -- nothing to migrate and nothing to backfill.
 pub fn now_ts() -> String {
-    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
 impl ChatMessage {
@@ -128,7 +128,7 @@ impl Chat {
             id: uuid::Uuid::new_v4().to_string(),
             title: title.to_string(),
             messages: Vec::new(),
-            created_at: chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+            created_at: jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S").to_string(),
             model: None,
             reasoning_effort: None,
             last_response_tokens_per_second: None,
@@ -861,7 +861,7 @@ mod tests {
         assert_eq!(ts.as_bytes()[10], b'T');
         assert_eq!(ts.as_bytes()[13], b':');
         assert_eq!(ts.as_bytes()[16], b':');
-        assert!(ts.starts_with(&chrono::Local::now().format("%Y-%m-%d").to_string()));
+        assert!(ts.starts_with(&jiff::ZonedDateTime::now().strftime("%Y-%m-%d").to_string()));
     }
     use super::*;
 

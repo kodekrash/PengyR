@@ -8,7 +8,7 @@ static UNSAVED: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(|| Mutex::new(
 fn route(base_url: &str, model: &str) -> (PathBuf, String) {
     let endpoint = base_url.trim().trim_end_matches('/').to_string();
     let identity = serde_json::to_vec(&[endpoint.as_str(), model]).unwrap();
-    let digest = format!("{:x}", Sha256::digest(&identity));
+    let digest = Sha256::digest(&identity).iter().map(|b| format!("{b:02x}")).collect::<String>();
     (crate::config::pengy_config_dir().join("image_rejections").join(format!("{digest}.json")), endpoint)
 }
 

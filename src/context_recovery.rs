@@ -117,7 +117,7 @@ pub struct Plan {
     source_len: usize,
 }
 pub(crate) fn hash(s: &str) -> String {
-    format!("{:x}", Sha256::digest(s.as_bytes()))
+    Sha256::digest(s.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>()
 }
 pub fn text(m: &Value) -> String {
     if let Some(s) = m["content"].as_str() {

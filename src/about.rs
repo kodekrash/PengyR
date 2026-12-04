@@ -3,7 +3,6 @@
 //! Keep the description/links here in sync with the Python and C++ editions'
 //! own About screens so all editions present the same facts.
 
-use chrono::Datelike;
 use serde::Serialize;
 
 pub const GITHUB_URL: &str = "https://github.com/patw/PengyR";
@@ -16,7 +15,7 @@ pub const CATBEE_BLURB: &str = "Pengy is part of Catbee — a collection of open
 pub const DESCRIPTION: &str = "Pengy is a local-first AI agent that defaults to a local model server (Ollama; also llama.cpp, vLLM, LM Studio) and connects to any OpenAI-compatible API, including hosted ones. It gives the model tools to operate on your filesystem, run code, search the web, and more — all with your approval.";
 
 /// The year Pengy was first published — kept in sync with LICENSE's copyright year.
-const FOUNDING_YEAR: i32 = 2026;
+const FOUNDING_YEAR: i16 = 2026;
 
 pub fn license_url() -> String {
     format!("{GITHUB_URL}/blob/main/LICENSE")
@@ -29,7 +28,7 @@ pub fn edition_line(edition: &str) -> String {
 
 /// e.g. "Copyright © 2026 Pat Wendorf (dungeons@gmail.com)", ranged once the year rolls over.
 pub fn copyright_line() -> String {
-    let year = chrono::Local::now().year();
+    let year = jiff::ZonedDateTime::now().year();
     let year_str = if year <= FOUNDING_YEAR {
         FOUNDING_YEAR.to_string()
     } else {

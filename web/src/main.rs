@@ -129,19 +129,19 @@ async fn main() {
     let app = Router::new()
         .route("/", get(index))
         .route("/chat/new", post(new_chat))
-        .route("/chat/:chat_id", get(chat_view))
-        .route("/chat/:chat_id/send", post(chat_send))
-        .route("/chat/:chat_id/stream", get(chat_stream))
-        .route("/chat/:chat_id/confirm", post(chat_confirm))
-        .route("/chat/:chat_id/sudo", post(chat_sudo))
-        .route("/chat/:chat_id/stop", post(chat_stop))
-        .route("/chat/:chat_id/delete", post(chat_delete))
-        .route("/chat/:chat_id/export", get(chat_export))
-        .route("/chat/:chat_id/export/:format", get(chat_export_bundle))
-        .route("/chat/:chat_id/rename", post(chat_rename))
-        .route("/chat/:chat_id/title/generate", post(chat_generate_title))
-        .route("/chat/:chat_id/redact", post(chat_redact))
-        .route("/chat/:chat_id/command", post(chat_command))
+        .route("/chat/{chat_id}", get(chat_view))
+        .route("/chat/{chat_id}/send", post(chat_send))
+        .route("/chat/{chat_id}/stream", get(chat_stream))
+        .route("/chat/{chat_id}/confirm", post(chat_confirm))
+        .route("/chat/{chat_id}/sudo", post(chat_sudo))
+        .route("/chat/{chat_id}/stop", post(chat_stop))
+        .route("/chat/{chat_id}/delete", post(chat_delete))
+        .route("/chat/{chat_id}/export", get(chat_export))
+        .route("/chat/{chat_id}/export/{format}", get(chat_export_bundle))
+        .route("/chat/{chat_id}/rename", post(chat_rename))
+        .route("/chat/{chat_id}/title/generate", post(chat_generate_title))
+        .route("/chat/{chat_id}/redact", post(chat_redact))
+        .route("/chat/{chat_id}/command", post(chat_command))
         .route("/search", get(search_api))
         .route("/tasks", get(list_tasks))
         .route("/tasks/render", post(render_task))
@@ -149,7 +149,7 @@ async fn main() {
         .route("/about", get(about_get))
         .route("/models", get(models_api))
         .route("/files", get(serve_file))
-        .route("/attachments/:digest/:derivative", get(serve_attachment))
+        .route("/attachments/{digest}/{derivative}", get(serve_attachment))
         .with_state(state)
         .layer(axum::middleware::from_fn_with_state(
             OriginGuard {
@@ -1424,7 +1424,7 @@ async fn chat_stream(
     Path(chat_id): Path<String>,
     headers: HeaderMap,
     axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>,
-) -> Sse<Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>>> {
+) -> impl IntoResponse {
     // Browser sends Last-Event-ID on auto-reconnect. Resume right after it
     // so no messages are replayed twice.
     let (events, event_count_rx, done, start_index, viewers) = {
@@ -1472,7 +1472,7 @@ async fn chat_stream(
                 });
                 return Sse::new(Box::pin(error_stream)
                     as Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>>)
-                .keep_alive(KeepAlive::default());
+                .keep_alive(KeepAlive::default()).into_response();
             }
         }
     };
@@ -1482,6 +1482,7 @@ async fn chat_stream(
     let stream = attach_viewer(async_stream(start_index, events, event_count_rx, done), viewers);
     Sse::new(Box::pin(stream) as Pin<Box<dyn Stream<Item = Result<Event, Infallible>> + Send>>)
         .keep_alive(KeepAlive::default())
+        .into_response()
 }
 
 fn async_stream(
@@ -1706,7 +1707,7 @@ async fn chat_export(Path(chat_id): Path<String>) -> impl IntoResponse {
     lines.push(format!("# {}", chat.title));
     lines.push(format!(
         "*Exported {}*",
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S")
     ));
     lines.push(String::new());
 

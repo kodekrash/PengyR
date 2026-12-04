@@ -591,7 +591,7 @@ Also persisted, with the same names and meanings as in `Pengy/spec.md` ("Setting
 
 | Placeholder | Source |
 |------------|--------|
-| `{date}` | `chrono::Local::now().format("%B %d, %Y")` |
+| `{date}` | `jiff::ZonedDateTime::now().strftime("%B %d, %Y")` |
 | `{username}` | `whoami::username()` |
 | `{hostname}` | `hostname::get()` |
 | `{osinfo}` | `std::env::consts::OS` + `std::env::consts::ARCH` |
@@ -782,13 +782,13 @@ build_windows.bat
 | Crate | Purpose |
 |-------|---------|
 | `tokio` | Async runtime (multi-threaded, 4 workers) |
-| `reqwest` | HTTP client (rustls-tls) |
+| `reqwest` | HTTP client (rustls with aws-lc-rs + platform verifier) |
 | `primp` | Browser-impersonating HTTP client (TLS/JA3/JA4/HTTP2 fingerprinting) |
 | `serde` / `serde_json` | JSON serialization |
 | `scraper` | HTML parsing for `fetch_url` |
 | `regex` | Pattern matching in tools and markdown |
 | `walkdir` | Directory tree traversal |
-| `chrono` | Date/time for system message templates |
+| `jiff` | Date/time for system message templates (chrono is unmaintained -- RUSTSEC-2026-0543) |
 | `uuid` | Chat session IDs |
 | `dirs` | XDG config directory resolution |
 | `once_cell` | Lazy statics |

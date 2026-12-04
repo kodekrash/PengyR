@@ -29,7 +29,8 @@ fn default_title() -> String {
     "Untitled Task".into()
 }
 fn now() -> String {
-    chrono::Local::now().to_rfc3339()
+    // Local wall-clock time, RFC 3339 with offset (chrono's to_rfc3339 shape).
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 fn tasks_path() -> std::path::PathBuf {

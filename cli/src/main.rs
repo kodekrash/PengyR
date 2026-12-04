@@ -3057,7 +3057,7 @@ fn uuid_v4() -> String {
 }
 
 fn chrono_now() -> String {
-    chrono::Local::now().format("%Y-%m-%dT%H:%M:%S").to_string()
+    jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
 // ── Markdown-to-terminal renderer ───────────────────────────────────
